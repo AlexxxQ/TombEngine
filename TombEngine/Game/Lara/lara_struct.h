@@ -1376,6 +1376,7 @@ struct LaraInfo
 	// Spasm (hit) effect data.
 	int HitFrame	 = 0; // Frame index.
 	int HitDirection = 0; // Cardinal direction.
+	int LastSpasmContactTick = NO_VALUE;
 
 	// Item number? Only ever set to NO_VALUE or 1. Probably anim object ID. Might not be needed since AnimObjectID is kept in item.Animation.
 	int ExtraAnim = 0;

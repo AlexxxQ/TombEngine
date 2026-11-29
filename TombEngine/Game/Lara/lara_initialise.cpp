@@ -89,6 +89,8 @@ void InitializeLara(bool restore)
 
 	Lara.Control.Look.Mode = LookMode::None;
 	Lara.HitDirection = NO_VALUE;
+	Lara.HitFrame = 0;
+	Lara.LastSpasmContactTick = NO_VALUE;
 	Lara.Control.Weapon.WeaponItem = NO_VALUE;
 	Lara.Context.WaterSurfaceDist = 100;
 

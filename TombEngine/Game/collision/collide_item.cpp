@@ -2,6 +2,7 @@
 #include "Game/collision/collide_item.h"
 
 #include "Game/Animation/Animation.h"
+#include "Game/control/control.h"
 #include "Game/control/los.h"
 #include "Game/collision/collide_room.h"
 #include "Game/collision/floordata.h"
@@ -31,6 +32,7 @@ using namespace TEN::Math;
 
 constexpr auto ANIMATED_ALIGNMENT_FRAME_COUNT_THRESHOLD = 6;
 constexpr auto COLLIDABLE_BOUNDS_THRESHOLD = 4;
+constexpr auto SPASM_CONTACT_GRACE_TICKS = 2;
 
 // Globals
 
@@ -694,9 +696,11 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position = item0->Pose.Position + newDeltaPos;
 	}
 
-	if (item1->IsLara() && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)))
+	auto* player = item1->IsLara() ? GetLaraInfo(item1) : nullptr;
+	if (player && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)) &&
+		player->LastSpasmContactTick != GlobalCounter)
 	{
-		auto& player = GetLaraInfo(*item1);
+		player->LastSpasmContactTick = GlobalCounter;
 
 		// Calculate direction from enemy center to player relative to player's facing.
 		int cx = (bounds.X1 + bounds.X2) / 2;
@@ -706,14 +710,12 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
 		int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
 
-		player.HitDirection = (unsigned short)(item1->Pose.Orientation.y + ANGLE(180.0f) - (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
+		player->HitDirection = (unsigned short)(item1->Pose.Orientation.y + ANGLE(180.0f) - (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
 
-		if (player.HitFrame == 0)
+		if (player->HitFrame == 0)
 			DoDamage(item1, 0);
 
-		player.HitFrame++;
-		if (player.HitFrame > 34)
-			player.HitFrame = 34;
+		player->HitFrame = std::min(player->HitFrame + 1, 34);
 	}
 
 	coll->Setup.LowerFloorBound = NO_LOWER_BOUND;
@@ -1590,13 +1592,22 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 	bool isPlayer = item->IsLara();
 	bool isHarmless = !isPlayer && (item->Data.is<KayakInfo>() || item->Data.is<UPVInfo>());
+	auto* player = isPlayer ? GetLaraInfo(item) : nullptr;
+	const int previousHitDirection = player ? player->HitDirection : NO_VALUE;
 
-	if (isPlayer)
+	if (player)
 	{
-		GetLaraInfo(*item).HitDirection = NO_VALUE;
+		player->HitDirection = NO_VALUE;
 
 		if (item->HitPoints <= 0)
+		{
+			player->HitFrame = 0;
 			return;
+		}
+
+		if (player->LastSpasmContactTick == NO_VALUE ||
+			GlobalCounter - player->LastSpasmContactTick > SPASM_CONTACT_GRACE_TICKS + 1)
+			player->HitFrame = 0;
 	}
 
 	if (Objects[item->ObjectNumber].intelligent)
@@ -1746,12 +1757,14 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 		}
 	}
 
-	// Reset spasm effect when no creature collision occurred this frame.
-	if (isPlayer)
+	if (player && player->HitDirection == NO_VALUE)
 	{
-		auto& player = GetLaraInfo(*item);
-		if (player.HitDirection == -1)
-			player.HitFrame = 0;
+		const int ticksSinceContact = GlobalCounter - player->LastSpasmContactTick;
+		if (previousHitDirection != NO_VALUE && player->LastSpasmContactTick != NO_VALUE &&
+			(ticksSinceContact == 0 || (coll->Setup.EnableSpasm && ticksSinceContact <= SPASM_CONTACT_GRACE_TICKS)))
+			player->HitDirection = previousHitDirection;
+		else
+			player->HitFrame = 0;
 	}
 }
 
@@ -1788,11 +1801,15 @@ void CreatureCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll
 		return;
 
 	const auto* player = laraItem->IsLara() ? GetLaraInfo(laraItem) : nullptr;
-	const bool waterPlayerCollision = player && player->Control.WaterStatus >= WaterStatus::TreadWater;
-	if (!waterPlayerCollision && !coll->Setup.EnableObjectPush)
+	if (player && (player->Control.WaterStatus == WaterStatus::TreadWater ||
+		player->Control.WaterStatus == WaterStatus::Underwater))
 		return;
 
-	const bool hardPush = player && !waterPlayerCollision && player->Context.Vehicle == NO_VALUE;
+	if (!coll->Setup.EnableObjectPush)
+		return;
+
+	const bool hardPush = player && player->Control.WaterStatus < WaterStatus::TreadWater &&
+		player->Context.Vehicle == NO_VALUE;
 	ItemPushItem(item, laraItem, coll, coll->Setup.EnableSpasm && item->HitPoints > 0, 0, hardPush);
 }
 
