@@ -6,6 +6,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_fire.h"
+#include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_tests.h"
 #include "Game/control/control.h"
 #include "Game/spotcam.h"
@@ -299,6 +300,13 @@ void Renderer::UpdateLaraAnimations(bool force)
 		}
 		break;
 		}
+	}
+
+	// Override animation with spasm (hit) effect when active.
+	if (Lara.HitDirection >= 0)
+	{
+		const auto& spazmFrameData = GetFrame(*LaraItem, GetLaraSpasmAnimation(*LaraItem), Lara.HitFrame);
+		UpdateAnimation(&rItem, playerObject, spazmFrameData, UINT_MAX);
 	}
 
 	// Copy matrices in player object.

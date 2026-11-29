@@ -612,7 +612,7 @@ bool TestBoundsCollideStatic(ItemInfo* item, const StaticMesh& mesh, int radius)
 	}
 }
 
-bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags)
+bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags, bool hardPush)
 {
 	constexpr auto SOFT_PUSH_LERP_ALPHA = 0.25f;
 
@@ -638,10 +638,13 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		maxZ += coll->Setup.Radius;
 	}
 
+	const bool outsideBounds = hardPush
+		? relDeltaPos.x < minX || relDeltaPos.x > maxX || relDeltaPos.z < minZ || relDeltaPos.z > maxZ
+		: relDeltaPos.x <= minX || relDeltaPos.x >= maxX || relDeltaPos.z <= minZ || relDeltaPos.z >= maxZ;
+
 	// Big enemies.
 	if (abs(deltaPos.x) > BLOCK(4.5f) || abs(deltaPos.z) > BLOCK(4.5f) ||
-		relDeltaPos.x <= minX || relDeltaPos.x >= maxX ||
-		relDeltaPos.z <= minZ || relDeltaPos.z >= maxZ)
+		outsideBounds)
 	{
 		return false;
 	}
@@ -652,7 +655,7 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 	int right = maxX - relDeltaPos.x;
 
 	// Account for collision radius.
-	if (right <= left && right <= front && right <= back)
+	if ((hardPush ? right < left : right <= left) && right <= front && right <= back)
 	{
 		relDeltaPos.x += right;
 	}
@@ -669,9 +672,13 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		relDeltaPos.z -= back;
 	}
 
-	// Lerp to new position.
 	auto newDeltaPos = Vector3i(Vector3::Transform(relDeltaPos.ToVector3(), rotMatrix.Invert()));
-	if (object.intelligent)
+	if (hardPush)
+	{
+		item1->Pose.Position.x = item0->Pose.Position.x + newDeltaPos.x;
+		item1->Pose.Position.z = item0->Pose.Position.z + newDeltaPos.z;
+	}
+	else if (object.intelligent)
 	{
 		// TODO: Improve sphere-dependent pushes.
 		// Current sphere-box push combination is extremely unstable with large creatures such as the TR2 dragon. -- Sezz 2023.11.21
@@ -687,16 +694,26 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position = item0->Pose.Position + newDeltaPos;
 	}
 
-	if (item1->IsLara() && enableSpasm && bounds.GetHeight() > CLICK(1))
+	if (item1->IsLara() && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)))
 	{
 		auto& player = GetLaraInfo(*item1);
 
-		// TODO: Rewrite player spasm effect.
-		player.HitDirection = NORTH;
-		player.HitFrame = 0;
-		
-		// Dummy hurt call for sound.
-		DoDamage(item1, 0); 
+		// Calculate direction from enemy center to player relative to player's facing.
+		int cx = (bounds.X1 + bounds.X2) / 2;
+		int cz = (bounds.Z1 + bounds.Z2) / 2;
+		float sinY = phd_sin(item0->Pose.Orientation.y);
+		float cosY = phd_cos(item0->Pose.Orientation.y);
+		int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
+		int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
+
+		player.HitDirection = (unsigned short)(item1->Pose.Orientation.y + ANGLE(180.0f) - (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
+
+		if (player.HitFrame == 0)
+			DoDamage(item1, 0);
+
+		player.HitFrame++;
+		if (player.HitFrame > 34)
+			player.HitFrame = 34;
 	}
 
 	coll->Setup.LowerFloorBound = NO_LOWER_BOUND;
@@ -1729,7 +1746,7 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 		}
 	}
 
-	// TODO: Rewrite player spasm effect.
+	// Reset spasm effect when no creature collision occurred this frame.
 	if (isPlayer)
 	{
 		auto& player = GetLaraInfo(*item);
@@ -1770,27 +1787,13 @@ void CreatureCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll
 	if (!HandleItemSphereCollision(*item, *laraItem))
 		return;
 
-	bool doPlayerCollision = laraItem->IsLara();
-	bool waterPlayerCollision = doPlayerCollision && GetLaraInfo(laraItem)->Control.WaterStatus >= WaterStatus::TreadWater;
-
-	if (waterPlayerCollision || coll->Setup.EnableObjectPush)
-	{
-		ItemPushItem(item, laraItem, coll, coll->Setup.EnableSpasm, 0);
-	}
-	else if (doPlayerCollision && coll->Setup.EnableSpasm)
-	{
-		// TODO: Rewrite player spasm effect.
+	const auto* player = laraItem->IsLara() ? GetLaraInfo(laraItem) : nullptr;
+	const bool waterPlayerCollision = player && player->Control.WaterStatus >= WaterStatus::TreadWater;
+	if (!waterPlayerCollision && !coll->Setup.EnableObjectPush)
 		return;
 
-		const auto& bounds = GameBoundingBox(item);
-		if (bounds.GetHeight() > CLICK(1))
-		{
-			auto* lara = GetLaraInfo(laraItem);
-
-			lara->HitDirection = NORTH;
-			lara->HitFrame = 0;
-		}
-	}
+	const bool hardPush = player && !waterPlayerCollision && player->Context.Vehicle == NO_VALUE;
+	ItemPushItem(item, laraItem, coll, coll->Setup.EnableSpasm && item->HitPoints > 0, 0, hardPush);
 }
 
 void TrapCollision(short itemNumber, ItemInfo* playerItem, CollisionInfo* coll)

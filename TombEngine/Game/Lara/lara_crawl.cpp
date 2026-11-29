@@ -49,7 +49,6 @@ void lara_as_crouch_idle(ItemInfo* item, CollisionInfo* coll)
 
 	player.Control.Look.Mode = LookMode::Free;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -242,7 +241,6 @@ void lara_as_crouch_turn_left(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -295,7 +293,6 @@ void lara_as_crouch_turn_right(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -348,7 +345,6 @@ void lara_as_crouch_turn_180(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -383,11 +379,12 @@ void lara_col_crouch_turn_180(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_idle()
 void lara_as_crawl_idle(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Free;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -537,12 +534,13 @@ void lara_col_crawl_idle(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_forward()
 void lara_as_crawl_forward(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Horizontal;
 	player.Control.HandStatus = HandStatus::Busy;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -632,12 +630,13 @@ void lara_col_crawl_forward(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_back()
 void lara_as_crawl_back(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Horizontal;
 	player.Control.HandStatus = HandStatus::Busy;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -719,12 +718,13 @@ void lara_col_crawl_back(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_left()
 void lara_as_crawl_turn_left(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
 	player.Control.HandStatus = HandStatus::Busy;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -780,12 +780,13 @@ void lara_col_crawl_turn_left(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_right()
 void lara_as_crawl_turn_right(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
 	player.Control.HandStatus = HandStatus::Busy;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
@@ -841,11 +842,12 @@ void lara_col_crawl_turn_right(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_180()
 void lara_as_crawl_turn_180(ItemInfo* item, CollisionInfo* coll)
 {
+    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
+
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
 	player.Control.HandStatus = HandStatus::Busy;
-	coll->Setup.EnableSpasm = false;
 	Camera.targetDistance = BLOCK(1);
 
 	AlignLaraToSurface(item);
