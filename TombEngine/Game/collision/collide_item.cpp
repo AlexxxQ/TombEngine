@@ -701,6 +701,13 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		player->LastSpasmContactTick != GlobalCounter)
 	{
 		player->LastSpasmContactTick = GlobalCounter;
+        const bool tookDamageFromContact = player->SpasmDamageSource == item0->Index &&
+            (player->SpasmDamageTick == GlobalCounter || player->SpasmDamageTick == GlobalCounter - 1);
+        if (tookDamageFromContact)
+        {
+            player->SpasmDamageSource = NO_VALUE;
+            player->HitFrame = 0;
+        }
 
 		// Calculate direction from enemy center to player relative to player's facing.
 		int cx = (bounds.X1 + bounds.X2) / 2;
@@ -712,8 +719,8 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 
 		player->HitDirection = (unsigned short)(item1->Pose.Orientation.y + ANGLE(180.0f) - (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
 
-		if (player->HitFrame == 0)
-			DoDamage(item1, 0);
+        if (player->HitFrame == 0 && !tookDamageFromContact)
+            DoDamage(item1, 0);
 
 		player->HitFrame = std::min(player->HitFrame + 1, 34);
 	}

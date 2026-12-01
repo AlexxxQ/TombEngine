@@ -728,6 +728,8 @@ int FindItem(ItemInfo* item)
 	return NO_VALUE;
 }
 
+static int CurrentCreatureControlItem = NO_VALUE;
+
 void UpdateAllItems()
 {
 	InItemControlLoop = true;
@@ -753,7 +755,12 @@ void UpdateAllItems()
 				g_GameScript->ExecuteFunction(item.Callbacks[(int)EntityCallbackPoint::PreLoop], item.Index);
 
 			if (Objects[item.ObjectNumber].control)
-				Objects[item.ObjectNumber].control(item.Index);
+            {
+                const int previousCreature = CurrentCreatureControlItem;
+                CurrentCreatureControlItem = Objects[item.ObjectNumber].intelligent ? item.Index : NO_VALUE;
+                Objects[item.ObjectNumber].control(item.Index);
+                CurrentCreatureControlItem = previousCreature;
+            }
 
 			if (!item.Callbacks[(int)EntityCallbackPoint::PostLoop].empty())
 				g_GameScript->ExecuteFunction(item.Callbacks[(int)EntityCallbackPoint::PostLoop], item.Index);
@@ -831,6 +838,13 @@ void DoDamage(ItemInfo* item, int damage, bool silent)
 			}
 
 			int damageDelta = std::max(0, oldHitPoints - item->HitPoints);
+            if (damageDelta > 0 && CurrentCreatureControlItem != NO_VALUE)
+            {
+                auto& player = GetLaraInfo(*item);
+                player.SpasmDamageSource = CurrentCreatureControlItem;
+                player.SpasmDamageTick = GlobalCounter;
+            }
+
 			SaveGame::Statistics.Game.DamageTaken += damageDelta;
 			SaveGame::Statistics.Level.DamageTaken += damageDelta;
 		}
