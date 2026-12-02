@@ -1082,7 +1082,7 @@ namespace TEN::Renderer
 
 			const auto& moveableObj = *_moveableObjects[(int)GAME_OBJECT_ID::ID_HAIR_PRIMARY + index];
 
-			_stObjects.Bones[0] = objectInfo->Item->InterpolatedAnimationTransforms[HairUnit::GetRootMeshID(index)] * objectInfo->Item->InterpolatedWorld;
+            _stObjects.Bones[0] = GetLaraHairRootWorld(*objectInfo->Item, index, objectInfo->Skinned);
 			ReflectMatrixOptionally(_stObjects.Bones[0]);
 
 			for (int i = 0; i < HairEffect.Units[index].Segments.size(); i++)

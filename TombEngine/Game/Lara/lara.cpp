@@ -743,7 +743,7 @@ void UpdateLara(ItemInfo* item, bool isTitle)
 		ActionMap = actionMap;
 
 	// Update player animations.
-	g_Renderer.UpdateLaraAnimations(true);
+    g_Renderer.UpdateLaraAnimations(true, true);
 
 	// Update player effects.
 	HairEffect.Update(*item);

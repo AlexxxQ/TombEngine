@@ -106,7 +106,55 @@ static int GetNormalizedArmAnimFrame(GAME_OBJECT_ID animObjectID, int frameNumbe
 	return 0;
 }
 
-void Renderer::UpdateLaraAnimations(bool force)
+void Renderer::ResetLaraSpasmBlend()
+{
+    _laraSpasmBlend.LastHitTick = NO_VALUE;
+    _laraSpasmBlend.Blend.FrameCount = 0;
+}
+
+void Renderer::UpdateLaraSpasmBlend(const RendererItem& item)
+{
+    auto& spasm = _laraSpasmBlend;
+    auto& blend = spasm.Blend;
+    if (Lara.HitDirection >= 0)
+    {
+        std::copy_n(item.AnimationTransforms, NUM_LARA_MESHES, spasm.HitTransforms.begin());
+        std::copy_n(item.BoneOrientations, NUM_LARA_MESHES, blend.BoneOrientations.begin());
+        spasm.LastHitTick = GlobalCounter;
+        blend.FrameCount = 0;
+        return;
+    }
+
+    if (spasm.LastHitTick == NO_VALUE)
+        return;
+
+    if (!blend.IsEnabled())
+    {
+        blend.FrameCount = GetInternalBlendDuration();
+        blend.Curve = BezierCurve2::EaseOut;
+    }
+
+    blend.FrameNumber = GlobalCounter - spasm.LastHitTick;
+    if (blend.FrameNumber < 0 || blend.FrameNumber >= blend.FrameCount)
+        ResetLaraSpasmBlend();
+}
+
+void Renderer::ApplyLaraSpasmBlend(RendererItem& item)
+{
+    const auto& spasm = _laraSpasmBlend;
+    if (!spasm.Blend.IsEnabled())
+        return;
+
+    const float alpha = spasm.Blend.GetAlpha();
+    for (int i = 0; i < NUM_LARA_MESHES; i++)
+    {
+        auto& transform = item.AnimationTransforms[i];
+        transform = Matrix::Lerp(spasm.HitTransforms[i], transform, alpha);
+        item.BoneOrientations[i] = Quaternion::Slerp(spasm.Blend.BoneOrientations[i], item.BoneOrientations[i], alpha);
+    }
+}
+
+void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 {
 	auto& rItem = _items[LaraItem->Index];
 	rItem.ItemNumber = LaraItem->Index;
@@ -309,6 +357,13 @@ void Renderer::UpdateLaraAnimations(bool force)
 		UpdateAnimation(&rItem, playerObject, spazmFrameData, UINT_MAX);
 	}
 
+    // Only the player tick records the hit pose and advances the visual transition.
+    if (updateSpasmBlend)
+        UpdateLaraSpasmBlend(rItem);
+
+    if (Lara.HitDirection < 0 && (!force || updateSpasmBlend))
+        ApplyLaraSpasmBlend(rItem);
+
 	// Copy matrices in player object.
 	for (int m = 0; m < NUM_LARA_MESHES; m++)
 		playerObject.AnimationTransforms[m] = rItem.AnimationTransforms[m];
@@ -383,6 +438,35 @@ void Renderer::DrawLara(RenderView& view, RendererPass rendererPass)
 	DrawLaraHair(item, room, view, rendererPass);
 }
 
+// Reproduce BlendBoneMatrices for a classic vertex with one active bone.
+static Matrix GetClassicLaraBone(const Matrix& bone)
+{
+    auto rotation = Quaternion::Identity;
+    const float trace = bone._11 + bone._22 + bone._33;
+    if (trace > 0.0f)
+        rotation = Quaternion(bone._32 - bone._23, bone._13 - bone._31, bone._21 - bone._12, 1.0f + trace);
+    else if (bone._11 > bone._22 && bone._11 > bone._33)
+        rotation = Quaternion(1.0f + bone._11 - bone._22 - bone._33, bone._12 + bone._21, bone._13 + bone._31, bone._32 - bone._23);
+    else if (bone._22 > bone._33)
+        rotation = Quaternion(bone._12 + bone._21, 1.0f + bone._22 - bone._11 - bone._33, bone._23 + bone._32, bone._13 - bone._31);
+    else
+        rotation = Quaternion(bone._13 + bone._31, bone._23 + bone._32, 1.0f + bone._33 - bone._11 - bone._22, bone._21 - bone._12);
+
+    rotation.Normalize();
+    auto result = Matrix::CreateFromQuaternion(rotation).Transpose();
+    result.Translation(bone.Translation());
+    return result;
+}
+
+Matrix Renderer::GetLaraHairRootWorld(const RendererItem& item, int unitIndex, bool skinnedHair)
+{
+    const auto& root = item.InterpolatedAnimationTransforms[HairUnit::GetRootMeshID(unitIndex)];
+    if (!skinnedHair && GetSkinningMode(*_moveableObjects[ID_LARA], item.SkinIndex) == SkinningMode::Classic)
+        return GetClassicLaraBone(root) * item.InterpolatedWorld;
+
+    return root * item.InterpolatedWorld;
+}
+
 void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, RenderView& view, RendererPass rendererPass)
 {
 	bool forceValue = g_GameFlow->CurrentFreezeMode == FreezeMode::Player;
@@ -404,7 +488,7 @@ void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, Render
 		const auto& rendererObject = *_moveableObjects[unit.ObjectID];
 
 		_stObjects.Objects[0].World = Matrix::Identity;
-		_stObjects.Bones[0] = itemToDraw->InterpolatedAnimationTransforms[HairUnit::GetRootMeshID(i)] * itemToDraw->InterpolatedWorld;
+        _stObjects.Bones[0] = GetLaraHairRootWorld(*itemToDraw, i, skinned);
 		_stObjects.Skinned = (int)(skinned ? SkinningMode::Full : SkinningMode::None);
 
 		ReflectMatrixOptionally(_stObjects.Bones[0]);
@@ -416,7 +500,7 @@ void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, Render
 			if ((segment.Position - segment.PrevPosition).Length() > CLICK(2))
 				segment.StoreInterpolationData();
 
-			auto worldMatrix = 
+			auto worldMatrix =
 				Matrix::CreateFromQuaternion(
 					Quaternion::Lerp(segment.PrevOrientation, segment.Orientation, GetInterpolationFactor(forceValue))) *
 				Matrix::CreateTranslation(

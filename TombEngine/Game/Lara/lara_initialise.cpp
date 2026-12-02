@@ -22,6 +22,7 @@
 #include "Objects/TR3/Vehicles/upv.h"
 #include "Objects/TR4/Vehicles/jeep.h"
 #include "Objects/TR4/Vehicles/motorbike.h"
+#include "Renderer/Renderer.h"
 #include "Specific/level.h"
 #include "Specific/trutils.h"
 
@@ -61,6 +62,7 @@ void InitializeLara(bool restore)
 		return;
 
 	memset(&Lara, 0, sizeof(LaraInfo));
+    TEN::Renderer::g_Renderer.ResetLaraSpasmBlend();
 
 	// Initialize or restore skin defaults.
 	if (restore)
