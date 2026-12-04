@@ -235,6 +235,7 @@ namespace TEN::Renderer
         struct LaraSpasmBlendState
         {
             int LastHitTick = NO_VALUE;
+            bool InterpolateJoints = false;
             MoveableAnimBlendData Blend = {};
             std::array<Matrix, BONE_COUNT_MAX> HitTransforms = {};
         };
@@ -385,6 +386,7 @@ namespace TEN::Renderer
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
         void UpdateLaraSpasmBlend(const RendererItem& item);
         void ApplyLaraSpasmBlend(RendererItem& item);
+        bool BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha);
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
