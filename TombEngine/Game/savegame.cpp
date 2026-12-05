@@ -2170,6 +2170,10 @@ static void ParsePlayer(const Save::SaveGame* s)
 	Lara.HighestLocation = s->lara()->highest_location();
 	Lara.HitDirection = s->lara()->hit_direction();
 	Lara.HitFrame = s->lara()->hit_frame();
+    g_Renderer.ResetLaraSpasmBlend();
+	Lara.LastSpasmContactTick = NO_VALUE;
+    Lara.SpasmDamageSource = NO_VALUE;
+    Lara.SpasmDamageTick = NO_VALUE;
 	Lara.Inventory.BeetleComponents = s->lara()->inventory()->beetle_components();
 	Lara.Inventory.BeetleLife = s->lara()->inventory()->beetle_life();
 	Lara.Inventory.BigWaterskin = s->lara()->inventory()->big_waterskin();

@@ -26,6 +26,8 @@ namespace TEN::Scripting
 		bool OverhangClimb	= false; // Overhang functionality.
 		bool BackJumpTurn	= false; // Allow turning while jumping back.
 		bool LedgeJumps		= false; // Jump up or back from a ledge.
+		bool SpasmEffect	= true;	 // Hit spasm effect.
+		bool CrawlSpasmEffect = true; // Hit spasm effect while crawling.
 
 		static void Register(sol::table& parent);
 	};

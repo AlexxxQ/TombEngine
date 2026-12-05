@@ -167,27 +167,7 @@ namespace TEN::Effects::Hair
 		// TODO: Not needed?
 		if (player.HitDirection >= 0)
 		{
-			int animNumber = 0;
-			switch (player.HitDirection)
-			{
-			case NORTH:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_FRONT : LA_STAND_HIT_FRONT;
-				break;
-
-			case SOUTH:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_BACK : LA_STAND_HIT_BACK;
-				break;
-
-			case EAST:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_LEFT : LA_STAND_HIT_LEFT;
-				break;
-
-			default:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_RIGHT : LA_STAND_HIT_RIGHT;
-				break;
-			}
-
-			const auto& frame = GetAnimData(item.ObjectNumber, animNumber).Frames[player.HitFrame];
+			const auto& frame = GetFrame(item, GetLaraSpasmAnimation(item), player.HitFrame);
 			return frame.BoundingBox.GetCenter();
 		}
 

@@ -1149,6 +1149,24 @@ const LaraInfo& GetLaraInfo(const ItemInfo& item)
 	return *player;
 }
 
+int GetLaraSpasmAnimation(const ItemInfo& item)
+{
+    // Columns follow CardinalDirection: north, east, south, west.
+    constexpr LaraAnim HIT_ANIMATIONS[][4] =
+    {
+        { LA_STAND_HIT_FRONT, LA_STAND_HIT_LEFT, LA_STAND_HIT_BACK, LA_STAND_HIT_RIGHT },
+        { LA_CROUCH_HIT_FRONT, LA_CROUCH_HIT_LEFT, LA_CROUCH_HIT_BACK, LA_CROUCH_HIT_RIGHT },
+        { LA_CRAWL_HIT_FRONT, LA_CRAWL_HIT_LEFT, LA_CRAWL_HIT_BACK, LA_CRAWL_HIT_RIGHT }
+    };
+
+    const auto& player = GetLaraInfo(item);
+    const bool isCrawling =
+        std::find(CRAWL_STATES.begin(), CRAWL_STATES.end(), item.Animation.ActiveState) != CRAWL_STATES.end();
+    const int posture = isCrawling ? 2 : player.Control.IsLow ? 1 : 0;
+    const int direction = player.HitDirection >= NORTH && player.HitDirection < WEST ? player.HitDirection : WEST;
+    return HIT_ANIMATIONS[posture][direction];
+}
+
 LaraInfo*& GetLaraInfo(ItemInfo* item)
 {
 	if (item->ObjectNumber == ID_LARA)
