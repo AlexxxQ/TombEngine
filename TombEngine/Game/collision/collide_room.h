@@ -90,6 +90,12 @@ struct CollisionSetupData
 	int			   PrevAnimNumber	= 0;
 	int			   PrevFrameNumber	= 0;
 	int			   PrevState		= 0;
+
+    void DisableObjectPushAndSpasm()
+    {
+        EnableObjectPush = false;
+        EnableSpasm = false;
+    }
 };
 
 struct CollisionInfo

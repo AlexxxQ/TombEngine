@@ -151,6 +151,12 @@ namespace TEN::Entities::Vehicles
 		return (MotorbikeInfo*)motorbikeItem->Data;
 	}
 
+    const VehicleSpasmAnimations MOTORBIKE_SPASM_ANIMATIONS =
+    {
+        { MOTORBIKE_STATE_MOUNT, MOTORBIKE_STATE_DISMOUNT, NO_VALUE, NO_VALUE, NO_VALUE },
+        { MOTORBIKE_ANIM_FRONT_HIT, MOTORBIKE_ANIM_LEFT_HIT, MOTORBIKE_ANIM_BACK_HIT, MOTORBIKE_ANIM_RIGHT_HIT }
+    };
+
 	void InitializeMotorbike(short itemNumber)
 	{
 		auto* motorbikeItem = &g_Level.Items[itemNumber];

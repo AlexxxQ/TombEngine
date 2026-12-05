@@ -120,6 +120,13 @@ namespace TEN::Entities::Vehicles
 		return (SkidooInfo*)skidooItem->Data;
 	}
 
+    const VehicleSpasmAnimations SKIDOO_SPASM_ANIMATIONS =
+    {
+        { SKIDOO_STATE_MOUNT_LEFT, SKIDOO_STATE_MOUNT_RIGHT,
+          SKIDOO_STATE_DISMOUNT_LEFT, SKIDOO_STATE_DISMOUNT_RIGHT, NO_VALUE },
+        { SKIDOO_ANIM_HIT_FRONT, SKIDOO_ANIM_HIT_LEFT, SKIDOO_ANIM_HIT_BACK, SKIDOO_ANIM_HIT_RIGHT }
+    };
+
 	void InitializeSkidoo(short itemNumber)
 	{
 		auto* skidooItem = &g_Level.Items[itemNumber];

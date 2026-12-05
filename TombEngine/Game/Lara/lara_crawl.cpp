@@ -29,8 +29,7 @@ void lara_as_crawl_vault(ItemInfo* item, CollisionInfo* coll)
 
 	// Setup
 	player.Control.CanLook = false;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetDistance = BLOCK(1);
 	Camera.flags = CF_FOLLOW_CENTER;
 

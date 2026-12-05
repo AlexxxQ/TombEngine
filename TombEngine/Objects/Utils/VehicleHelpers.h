@@ -29,6 +29,23 @@ namespace TEN::Entities::Vehicles
 		Jump
 	};
 
+    struct VehicleSpasmAnimations
+    {
+        int BlockedStates[5]; // Use NO_VALUE for unused entries.
+        int HitAnimations[4]; // Ordered by CardinalDirection.
+
+        int GetAnimation(int state, int direction) const
+        {
+            for (const int blockedState : BlockedStates)
+            {
+                if (state == blockedState)
+                    return NO_VALUE;
+            }
+
+            return HitAnimations[direction];
+        }
+    };
+
 	VehicleMountType GetVehicleMountType(ItemInfo* vehicleItem, ItemInfo* laraItem, CollisionInfo* coll, std::vector<VehicleMountType> allowedMountTypes, float maxDistance2D, float maxVerticalDistance = STEPUP_HEIGHT);
 	int				 GetVehicleHeight(ItemInfo* vehicleItem, int forward, int right, bool clamp, Vector3i* pos);
 	int				 GetVehicleWaterHeight(ItemInfo* vehicleItem, int forward, int right, bool clamp, Vector3i* pos);

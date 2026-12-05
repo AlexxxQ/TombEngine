@@ -113,12 +113,12 @@ void Renderer::ResetLaraSpasmBlend()
     _laraSpasmBlend.InterpolateJoints = false;
 }
 
-void Renderer::UpdateLaraSpasmBlend(const RendererItem& item)
+void Renderer::UpdateLaraSpasmBlend(const RendererItem& item, bool isSpasmActive)
 {
     auto& spasm = _laraSpasmBlend;
     auto& blend = spasm.Blend;
-    spasm.InterpolateJoints = Lara.HitDirection >= 0 || spasm.LastHitTick != NO_VALUE;
-    if (Lara.HitDirection >= 0)
+    spasm.InterpolateJoints = isSpasmActive || spasm.LastHitTick != NO_VALUE;
+    if (isSpasmActive)
     {
         std::copy_n(item.AnimationTransforms, NUM_LARA_MESHES, spasm.HitTransforms.begin());
         std::copy_n(item.BoneOrientations, NUM_LARA_MESHES, blend.BoneOrientations.begin());
@@ -255,7 +255,9 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 	int mask = MESH_BITS(LM_HIPS) | MESH_BITS(LM_LTHIGH) | MESH_BITS(LM_LSHIN) | MESH_BITS(LM_LFOOT) | MESH_BITS(LM_RTHIGH) |
 			   MESH_BITS(LM_RSHIN) | MESH_BITS(LM_RFOOT) | MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 	
-    const bool isSpasmActive = Lara.HitDirection >= 0;
+    const auto spasmAnim = GetLaraSpasmAnimation(nativeItem);
+    const auto* hitFrame = GetLaraSpasmFrame(nativeItem, &spasmAnim);
+    const bool isSpasmActive = hitFrame != nullptr;
 	auto gunType = Lara.Control.Weapon.GunType;
 	auto handStatus = Lara.Control.HandStatus;
 
@@ -268,7 +270,6 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 
     const bool useBodyArms = (gunType != LaraWeaponType::Flare && (handStatus == HandStatus::Free || handStatus == HandStatus::Busy)) ||
         (gunType == LaraWeaponType::Flare && !Lara.Flare.ControlLeft);
-    const auto* hitFrame = isSpasmActive ? &GetFrame(nativeItem, GetLaraSpasmAnimation(nativeItem), Lara.HitFrame) : nullptr;
     const bool useHitBodyFrame = hitFrame && !useBodyArms;
     const auto& frame = useHitBodyFrame ? *hitFrame : GetFrame(nativeItem);
     const auto* bodyBlend = !useHitBodyFrame && nativeItem.Animation.Blend.IsEnabled()
@@ -418,9 +419,9 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 
     // Only the player tick records the hit pose and advances the visual transition.
     if (updateSpasmBlend)
-        UpdateLaraSpasmBlend(rItem);
+        UpdateLaraSpasmBlend(rItem, isSpasmActive);
 
-    if (!isSpasmActive && (!force || updateSpasmBlend))
+    if (spasmAnim.Number != NO_VALUE && !isSpasmActive && (!force || updateSpasmBlend))
         ApplyLaraSpasmBlend(rItem);
 
 	// Copy matrices in player object.

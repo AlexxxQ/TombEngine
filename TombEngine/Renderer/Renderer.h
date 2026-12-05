@@ -384,7 +384,7 @@ namespace TEN::Renderer
 		void BuildHierarchy(RendererObject* obj);
 		void BuildHierarchyRecursive(RendererObject* obj, RendererBone* node, RendererBone* parentNode);
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
-        void UpdateLaraSpasmBlend(const RendererItem& item);
+        void UpdateLaraSpasmBlend(const RendererItem& item, bool isSpasmActive);
         void ApplyLaraSpasmBlend(RendererItem& item);
         bool BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha);
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);

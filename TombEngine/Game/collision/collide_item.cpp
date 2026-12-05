@@ -614,6 +614,34 @@ bool TestBoundsCollideStatic(ItemInfo* item, const StaticMesh& mesh, int radius)
 	}
 }
 
+static void ApplyLaraContactSpasm(const ItemInfo& source, ItemInfo& item, LaraInfo& player,
+    const GameBoundingBox& bounds, const Vector3i& deltaPos)
+{
+    player.LastSpasmContactTick = GlobalCounter;
+    const bool tookDamageFromContact = player.SpasmDamageSource == source.Index &&
+        (player.SpasmDamageTick == GlobalCounter || player.SpasmDamageTick == GlobalCounter - 1);
+    if (tookDamageFromContact)
+    {
+        player.SpasmDamageSource = NO_VALUE;
+        player.HitFrame = 0;
+    }
+
+    // Calculate direction from enemy center to player relative to player's facing.
+    const int cx = (bounds.X1 + bounds.X2) / 2;
+    const int cz = (bounds.Z1 + bounds.Z2) / 2;
+    const float sinY = phd_sin(source.Pose.Orientation.y);
+    const float cosY = phd_cos(source.Pose.Orientation.y);
+    const int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
+    const int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
+    player.HitDirection = (unsigned short)(item.Pose.Orientation.y + ANGLE(180.0f) -
+        (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
+
+    if (player.HitFrame == 0 && !tookDamageFromContact)
+        DoDamage(&item, 0);
+
+    player.HitFrame = std::min(player.HitFrame + 1, 34);
+}
+
 bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags, bool hardPush)
 {
 	constexpr auto SOFT_PUSH_LERP_ALPHA = 0.25f;
@@ -650,6 +678,17 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 	{
 		return false;
 	}
+
+    auto* player = item1->IsLara() ? GetLaraInfo(item1) : nullptr;
+    const bool shouldApplySpasm = player && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)) &&
+        player->LastSpasmContactTick != GlobalCounter;
+    if (player && player->Context.Vehicle != NO_VALUE)
+    {
+        if (shouldApplySpasm)
+            ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos);
+
+        return true;
+    }
 
 	int front = maxZ - relDeltaPos.z;
 	int back = relDeltaPos.z - minZ;
@@ -696,34 +735,8 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position = item0->Pose.Position + newDeltaPos;
 	}
 
-	auto* player = item1->IsLara() ? GetLaraInfo(item1) : nullptr;
-	if (player && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)) &&
-		player->LastSpasmContactTick != GlobalCounter)
-	{
-		player->LastSpasmContactTick = GlobalCounter;
-        const bool tookDamageFromContact = player->SpasmDamageSource == item0->Index &&
-            (player->SpasmDamageTick == GlobalCounter || player->SpasmDamageTick == GlobalCounter - 1);
-        if (tookDamageFromContact)
-        {
-            player->SpasmDamageSource = NO_VALUE;
-            player->HitFrame = 0;
-        }
-
-		// Calculate direction from enemy center to player relative to player's facing.
-		int cx = (bounds.X1 + bounds.X2) / 2;
-		int cz = (bounds.Z1 + bounds.Z2) / 2;
-		float sinY = phd_sin(item0->Pose.Orientation.y);
-		float cosY = phd_cos(item0->Pose.Orientation.y);
-		int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
-		int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
-
-		player->HitDirection = (unsigned short)(item1->Pose.Orientation.y + ANGLE(180.0f) - (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
-
-        if (player->HitFrame == 0 && !tookDamageFromContact)
-            DoDamage(item1, 0);
-
-		player->HitFrame = std::min(player->HitFrame + 1, 34);
-	}
+    if (shouldApplySpasm)
+        ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos);
 
 	coll->Setup.LowerFloorBound = NO_LOWER_BOUND;
 	coll->Setup.UpperFloorBound = -STEPUP_HEIGHT;
@@ -1599,6 +1612,7 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 	bool isPlayer = item->IsLara();
 	bool isHarmless = !isPlayer && (item->Data.is<KayakInfo>() || item->Data.is<UPVInfo>());
+    const bool isLarasVehicle = Lara.Context.Vehicle != NO_VALUE && Lara.Context.Vehicle == item->Index;
 	auto* player = isPlayer ? GetLaraInfo(item) : nullptr;
 	const int previousHitDirection = player ? player->HitDirection : NO_VALUE;
 
@@ -1611,6 +1625,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 			player->HitFrame = 0;
 			return;
 		}
+
+        if (player->Context.Vehicle != NO_VALUE && GetLaraSpasmAnimation(*item).Number == NO_VALUE)
+            coll->Setup.DisableObjectPushAndSpasm();
 
 		if (player->LastSpasmContactTick == NO_VALUE ||
 			GlobalCounter - player->LastSpasmContactTick > SPASM_CONTACT_GRACE_TICKS + 1)
@@ -1651,13 +1668,18 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 				// Ignore all non-intelligent objects, if player is on a vehicle. This way we avoid
 				// any collision routine calls for any interactable objects, as in original, but fix
 				// the issue with enemies not hurting Lara on a vehicle via hand combat.
-				if (GetLaraInfo(*item).Context.Vehicle != NO_VALUE && !object.intelligent)
+				const bool wasOnVehicle = player->Context.Vehicle != NO_VALUE;
+				if (wasOnVehicle && !object.intelligent)
 					continue;
 
 				// Objects' own collision routines were almost universally written only for
 				// managing collisions with Lara and nothing else. Until all of these routines
 				// are refactored (which won't happen anytime soon), we need this differentiation.
 				object.collision(itemNumber, item, coll);
+
+                if (!wasOnVehicle && player->Context.Vehicle != NO_VALUE &&
+                    GetLaraSpasmAnimation(*item).Number == NO_VALUE)
+                    coll->Setup.DisableObjectPushAndSpasm();
 			}
 			else
 			{
@@ -1681,8 +1703,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 					if (isHarmless || abs(item->Animation.Velocity.z) < VEHICLE_COLLISION_TERMINAL_VELOCITY)
 					{
-						// If vehicle is harmless or speed is too low, just push enemy.
-						ItemPushItem(&linkItem, item, coll, false, 0);
+                        // Only an unoccupied vehicle yields to the enemy.
+                        if (!isLarasVehicle)
+                            ItemPushItem(&linkItem, item, coll, false, 0);
 						continue;
 					}
 					else
@@ -1690,8 +1713,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 						switch (object.damageType)
 						{
 						case DamageMode::None:
-							// Undead enemies push the vehicle.
-							ItemPushItem(&linkItem, item, coll, false, 0);
+                            // Undead enemies can push an unoccupied vehicle.
+                            if (!isLarasVehicle)
+                                ItemPushItem(&linkItem, item, coll, false, 0);
 							break;
 
 						case DamageMode::Any:

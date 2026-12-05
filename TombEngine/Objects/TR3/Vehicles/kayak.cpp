@@ -134,6 +134,13 @@ namespace TEN::Entities::Vehicles
 		KAYAK_ANIM_DISMOUNT_RIGHT = 32
 	};
 
+    const VehicleSpasmAnimations KAYAK_SPASM_ANIMATIONS =
+    {
+        { KAYAK_STATE_MOUNT_LEFT, KAYAK_STATE_MOUNT_RIGHT,
+          KAYAK_STATE_DISMOUNT, KAYAK_STATE_DISMOUNT_LEFT, KAYAK_STATE_DISMOUNT_RIGHT },
+        { KAYAK_ANIM_HIT_FRONT, KAYAK_ANIM_HIT_LEFT, KAYAK_ANIM_HIT_BACK, KAYAK_ANIM_HIT_RIGHT }
+    };
+
 	KayakInfo* GetKayakInfo(ItemInfo* kayakItem)
 	{
 		return (KayakInfo*)kayakItem->Data;

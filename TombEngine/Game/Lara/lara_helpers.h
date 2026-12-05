@@ -8,6 +8,17 @@ struct CollisionInfo;
 struct LaraInfo;
 struct VaultTestResult;
 
+namespace TEN::Animation
+{
+    struct FrameData;
+}
+
+struct LaraSpasmAnimation
+{
+    GAME_OBJECT_ID ObjectID;
+    int Number;
+};
+
 struct PlayerWaterData
 {
 	bool IsWater = false;
@@ -50,7 +61,8 @@ void DoLaraFallDamage(ItemInfo* item);
 LaraInfo& GetLaraInfo(ItemInfo& item);
 const LaraInfo& GetLaraInfo(const ItemInfo& item);
 LaraInfo*& GetLaraInfo(ItemInfo* item);
-int GetLaraSpasmAnimation(const ItemInfo& item);
+LaraSpasmAnimation GetLaraSpasmAnimation(const ItemInfo& item);
+const TEN::Animation::FrameData* GetLaraSpasmFrame(const ItemInfo& item, const LaraSpasmAnimation* spasmAnimation = nullptr);
 JumpDirection GetPlayerJumpDirection(const ItemInfo& item, const CollisionInfo& coll);
 
 PlayerWaterData GetPlayerWaterData(ItemInfo& item);

@@ -162,17 +162,9 @@ namespace TEN::Effects::Hair
 
 	Vector3 HairUnit::GetWaterProbeOffset(const ItemInfo& item)
 	{
-		const auto& player = GetLaraInfo(item);
-
-		// TODO: Not needed?
-		if (player.HitDirection >= 0)
-		{
-			const auto& frame = GetFrame(item, GetLaraSpasmAnimation(item), player.HitFrame);
-			return frame.BoundingBox.GetCenter();
-		}
-
-		const auto& frame = GetFrame(item);
-		return frame.BoundingBox.GetCenter();
+        const auto* hitFrame = GetLaraSpasmFrame(item);
+        const auto& frame = hitFrame ? *hitFrame : GetFrame(item);
+        return frame.BoundingBox.GetCenter();
 	}
 	
 	Quaternion HairUnit::GetSegmentOrientation(const Vector3& origin, const Vector3& target, const Quaternion& baseOrient)
