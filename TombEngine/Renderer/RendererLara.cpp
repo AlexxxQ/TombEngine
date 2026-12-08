@@ -208,6 +208,24 @@ void Renderer::ApplyLaraSpasmBlend(RendererItem& item)
     }
 }
 
+static void ApplyLaraWaterSpasmRotations(RendererObject& object, const FrameData& hitFrame, float weight)
+{
+    const auto& neutralFrame = GetFrame(ID_LARA, LA_STAND_IDLE);
+    const auto boneCount = object.LinearizedBones.size();
+    if (neutralFrame.BoneOrientations.size() < boneCount || hitFrame.BoneOrientations.size() < boneCount)
+        return;
+
+    // Apply the hit's local rotation relative to standing idle to the active swim pose.
+    for (auto* bone : object.LinearizedBones)
+    {
+        const int joint = bone->Index;
+        const auto neutral = Matrix::CreateFromQuaternion(neutralFrame.BoneOrientations[joint]);
+        const auto hit = Matrix::CreateFromQuaternion(hitFrame.BoneOrientations[joint]);
+        const auto delta = Quaternion::CreateFromRotationMatrix(hit * neutral.Transpose());
+        bone->ExtraRotation *= Quaternion::Slerp(Quaternion::Identity, delta, weight);
+    }
+}
+
 void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 {
 	auto& rItem = _items[LaraItem->Index];
@@ -254,7 +272,14 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 	
     const auto spasmAnim = GetLaraSpasmAnimation(nativeItem);
     const auto* hitFrame = GetLaraSpasmFrame(nativeItem, &spasmAnim);
-    const bool isSpasmActive = hitFrame != nullptr;
+    const bool isSwimming = IsLaraSwimming(Lara.Control.WaterStatus);
+    const float waterSpasmWeight = hitFrame && isSwimming
+        ? std::clamp(g_GameFlow->GetSettings()->Animations.WaterSpasmEffectStrength, 0.0f, 1.0f) : 0.0f;
+    const bool useFullHitPose = hitFrame && !isSwimming;
+    const bool isSpasmActive = useFullHitPose || waterSpasmWeight > 0.0f;
+    if (waterSpasmWeight > 0.0f)
+        ApplyLaraWaterSpasmRotations(playerObject, *hitFrame, waterSpasmWeight);
+
 	auto gunType = Lara.Control.Weapon.GunType;
 	auto handStatus = Lara.Control.HandStatus;
 
@@ -267,7 +292,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 
     const bool useBodyArms = (gunType != LaraWeaponType::Flare && (handStatus == HandStatus::Free || handStatus == HandStatus::Busy)) ||
         (gunType == LaraWeaponType::Flare && !Lara.Flare.ControlLeft);
-    const bool useHitBodyFrame = hitFrame && !useBodyArms;
+    const bool useHitBodyFrame = useFullHitPose && !useBodyArms;
     const auto& frame = useHitBodyFrame ? *hitFrame : GetFrame(nativeItem);
     const auto* bodyBlend = !useHitBodyFrame && nativeItem.Animation.Blend.IsEnabled()
         ? &nativeItem.Animation.Blend : nullptr;
@@ -281,7 +306,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
         UpdateAnimation(&rItem, playerObject, frame, mask, false, bodyBlend);
 
         // Preserve the full-pose override when neither arm uses a separate animation.
-        if (hitFrame)
+        if (useFullHitPose)
             UpdateAnimation(&rItem, playerObject, *hitFrame, UINT_MAX);
 	}
 	else
@@ -316,7 +341,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 			// Left arm.
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
-            if (!isSpasmActive && ShouldAnimateUpperBody(gunType))
+            if (!useFullHitPose && ShouldAnimateUpperBody(gunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& leftArmFrame = GetAnimData(Lara.LeftArm.AnimObjectID, Lara.LeftArm.AnimNumber).Frames[Lara.LeftArm.FrameNumber];
@@ -324,7 +349,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 
 			// Right arm.
 			mask = MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
-            if (!isSpasmActive && ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
+            if (!useFullHitPose && ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& rightArmFrame = GetAnimData(Lara.RightArm.AnimObjectID, Lara.RightArm.AnimNumber).Frames[Lara.RightArm.FrameNumber];
@@ -397,7 +422,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
 			// HACK: Mask head and torso when taking out flare.
-            if (!isSpasmActive && !Lara.Control.IsLow &&
+            if (!useFullHitPose && !Lara.Control.IsLow &&
 				Lara.LeftArm.AnimNumber > 1 &&
 				Lara.LeftArm.AnimNumber < 4)
 			{

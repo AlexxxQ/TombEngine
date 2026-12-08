@@ -14,6 +14,8 @@ local settings = Flow.Settings.new()
 	settings.Animations.internalBlendDuration = 4
 	settings.Animations.spasmEffect = true
 	settings.Animations.crawlspasmEffect = true
+    settings.Animations.waterspasmEffect = true
+    settings.Animations.waterspasmEffectStrength = 0.5
 	
 	settings.Camera.binocularLightColor = Color(192, 192, 96)
 	settings.Camera.lasersightLightColor = Color(255, 0, 0)

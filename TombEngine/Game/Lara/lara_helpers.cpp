@@ -1213,6 +1213,11 @@ LaraInfo*& GetLaraInfo(ItemInfo* item)
 	return (LaraInfo*&)firstPlayerItem.Data;
 }
 
+bool IsLaraSwimming(WaterStatus status)
+{
+    return status == WaterStatus::TreadWater || status == WaterStatus::Underwater;
+}
+
 PlayerWaterData GetPlayerWaterData(ItemInfo& item)
 {
 	auto pointColl = GetPointCollision(item);

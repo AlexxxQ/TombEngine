@@ -162,7 +162,7 @@ namespace TEN::Effects::Hair
 
 	Vector3 HairUnit::GetWaterProbeOffset(const ItemInfo& item)
 	{
-        const auto* hitFrame = GetLaraSpasmFrame(item);
+        const auto* hitFrame = IsLaraSwimming(GetLaraInfo(item).Control.WaterStatus) ? nullptr : GetLaraSpasmFrame(item);
         const auto& frame = hitFrame ? *hitFrame : GetFrame(item);
         return frame.BoundingBox.GetCenter();
 	}

@@ -647,6 +647,39 @@ static void ApplyLaraContactSpasm(const ItemInfo& source, ItemInfo& item, LaraIn
     player.HitFrame = std::min(player.HitFrame + 1, 34);
 }
 
+static void UpdateLaraWaterSpasm(ItemInfo& item, LaraInfo& player)
+{
+    if (player.LastSpasmContactTick == GlobalCounter)
+        return;
+
+    if (player.SpasmDamageSource != NO_VALUE &&
+        (player.SpasmDamageTick == GlobalCounter || player.SpasmDamageTick == GlobalCounter - 1))
+    {
+        const auto& source = g_Level.Items[player.SpasmDamageSource];
+        ApplyLaraContactSpasm(source, item, player, GameBoundingBox(&source), item.Pose.Position - source.Pose.Position, true);
+        return;
+    }
+
+    if (player.HitDirection == NO_VALUE)
+        return;
+
+    const auto animation = GetLaraSpasmAnimation(item);
+    if (animation.Number != NO_VALUE)
+    {
+        const auto& anim = GetAnimData(animation.ObjectID, animation.Number);
+        const int lastFrame = std::min(anim.EndFrameNumber, (int)anim.Frames.size() - 1);
+        if (player.HitFrame < lastFrame)
+        {
+            player.HitFrame++;
+            player.LastSpasmContactTick = GlobalCounter;
+            return;
+        }
+    }
+
+    player.HitDirection = NO_VALUE;
+    player.HitFrame = 0;
+}
+
 bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags, bool hardPush)
 {
 	constexpr auto SOFT_PUSH_LERP_ALPHA = 0.25f;
@@ -1797,6 +1830,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
     if (player)
     {
+        if (coll->Setup.EnableSpasm && IsLaraSwimming(player->Control.WaterStatus))
+            UpdateLaraWaterSpasm(*item, *player);
+
         const int ticksSinceContact = GlobalCounter - player->LastSpasmContactTick;
         const bool keepReaction = player->LastSpasmContactTick != NO_VALUE &&
             (ticksSinceContact == 0 || (coll->Setup.EnableSpasm && ticksSinceContact <= SPASM_CONTACT_GRACE_TICKS));
@@ -1841,8 +1877,7 @@ void CreatureCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll
 		return;
 
 	const auto* player = laraItem->IsLara() ? GetLaraInfo(laraItem) : nullptr;
-	if (player && (player->Control.WaterStatus == WaterStatus::TreadWater ||
-		player->Control.WaterStatus == WaterStatus::Underwater))
+    if (player && IsLaraSwimming(player->Control.WaterStatus))
 		return;
 
 	if (!coll->Setup.EnableObjectPush)

@@ -28,6 +28,8 @@ namespace TEN::Scripting
 		bool LedgeJumps		= false; // Jump up or back from a ledge.
 		bool SpasmEffect	= true;	 // Hit spasm effect.
 		bool CrawlSpasmEffect = true; // Hit spasm effect while crawling.
+        bool WaterSpasmEffect = true; // Hit spasm effect while swimming.
+        float WaterSpasmEffectStrength = 0.5f; // Blend weight for hit reactions while swimming.
 
 		static void Register(sol::table& parent);
 	};
