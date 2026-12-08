@@ -1189,6 +1189,18 @@ LaraSpasmAnimation GetLaraSpasmAnimation(const ItemInfo& item)
     return { ID_LARA, HIT_ANIMATIONS[posture][direction] };
 }
 
+float GetLaraSpasmStrength(const LaraInfo& player)
+{
+    const auto& animations = g_GameFlow->GetSettings()->Animations;
+    if (IsLaraSwimming(player.Control.WaterStatus))
+        return std::clamp(animations.WaterSpasmEffectStrength, 0.0f, 1.0f);
+
+    if (player.Context.Vehicle != NO_VALUE)
+        return 1.0f;
+
+    return std::clamp(animations.SpasmEffectStrength, 0.0f, 1.0f);
+}
+
 const TEN::Animation::FrameData* GetLaraSpasmFrame(const ItemInfo& item, const LaraSpasmAnimation* spasmAnimation)
 {
     const auto& player = GetLaraInfo(item);

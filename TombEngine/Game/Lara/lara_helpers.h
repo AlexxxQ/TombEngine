@@ -62,6 +62,7 @@ LaraInfo& GetLaraInfo(ItemInfo& item);
 const LaraInfo& GetLaraInfo(const ItemInfo& item);
 LaraInfo*& GetLaraInfo(ItemInfo* item);
 LaraSpasmAnimation GetLaraSpasmAnimation(const ItemInfo& item);
+float GetLaraSpasmStrength(const LaraInfo& player);
 const TEN::Animation::FrameData* GetLaraSpasmFrame(const ItemInfo& item, const LaraSpasmAnimation* spasmAnimation = nullptr);
 JumpDirection GetPlayerJumpDirection(const ItemInfo& item, const CollisionInfo& coll);
 

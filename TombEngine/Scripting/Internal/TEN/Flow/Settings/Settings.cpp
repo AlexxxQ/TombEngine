@@ -136,6 +136,10 @@ namespace TEN::Scripting
 		// @tfield[opt=true] bool spasmEffect If enabled, player will react with a hit spasm animation when colliding with enemies.
 		"spasmEffect", &AnimSettings::SpasmEffect,
 
+        /// Blend weight for on-foot hit reactions.
+        // @tfield[opt=1.0] float spasmEffectStrength Valid range is 0.0 to 1.0.
+        "spasmEffectStrength", &AnimSettings::SpasmEffectStrength,
+
 		/// Hit spasm animations while crawling.
 		// @tfield[opt=true] bool crawlspasmEffect Enable hit reactions while crawling when spasmEffect is enabled.
 		"crawlspasmEffect", &AnimSettings::CrawlSpasmEffect,

@@ -27,6 +27,7 @@ namespace TEN::Scripting
 		bool BackJumpTurn	= false; // Allow turning while jumping back.
 		bool LedgeJumps		= false; // Jump up or back from a ledge.
 		bool SpasmEffect	= true;	 // Hit spasm effect.
+        float SpasmEffectStrength = 1.0f; // Blend weight for on-foot hit reactions.
 		bool CrawlSpasmEffect = true; // Hit spasm effect while crawling.
         bool WaterSpasmEffect = true; // Hit spasm effect while swimming.
         float WaterSpasmEffectStrength = 0.5f; // Blend weight for hit reactions while swimming.

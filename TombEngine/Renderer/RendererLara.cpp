@@ -197,14 +197,18 @@ void Renderer::ApplyLaraSpasmBlend(RendererItem& item)
     if (!spasm.Blend.IsEnabled())
         return;
 
-    const float alpha = spasm.Blend.GetAlpha();
+    BlendLaraSpasmPose(item, spasm.HitTransforms.data(), spasm.Blend.BoneOrientations.data(), spasm.Blend.GetAlpha());
+}
+
+void Renderer::BlendLaraSpasmPose(RendererItem& item, const Matrix* from, const Quaternion* fromOrientations, float alpha)
+{
     auto& transforms = item.AnimationTransforms;
-    const bool blended = BlendLaraSpasmPose(spasm.HitTransforms.data(), transforms, transforms, alpha);
+    const bool blended = BlendLaraSpasmPose(from, transforms, transforms, alpha);
     for (int i = 0; i < NUM_LARA_MESHES; i++)
     {
         if (!blended)
-            transforms[i] = Matrix::Lerp(spasm.HitTransforms[i], transforms[i], alpha);
-        item.BoneOrientations[i] = Quaternion::Slerp(spasm.Blend.BoneOrientations[i], item.BoneOrientations[i], alpha);
+            transforms[i] = Matrix::Lerp(from[i], transforms[i], alpha);
+        item.BoneOrientations[i] = Quaternion::Slerp(fromOrientations[i], item.BoneOrientations[i], alpha);
     }
 }
 
@@ -226,41 +230,12 @@ static void ApplyLaraWaterSpasmRotations(RendererObject& object, const FrameData
     }
 }
 
-void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
+void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObject, const ItemInfo& nativeItem,
+    const RootMotionData& rootMotionCounteract, const FrameData* hitFrame, float waterSpasmWeight)
 {
-	auto& rItem = _items[LaraItem->Index];
-	rItem.ItemNumber = LaraItem->Index;
-	const auto& nativeItem = g_Level.Items[rItem.ItemNumber];
-
-	if (!force && rItem.DoneAnimations)
-		return;
-
-	if (_moveableObjects.empty())
-		return;
-
-	auto& playerObject = *_moveableObjects[ID_LARA];
-
 	// Clear extra rotations.
 	for (auto* bonePtr : playerObject.LinearizedBones)
 		bonePtr->ExtraRotation = Quaternion::Identity;
-
-	const auto& anim = GetAnimData(nativeItem);
-	auto rootMotionCounteract = anim.GetRootMotionCounteraction(nativeItem.Animation.FrameNumber);
-
-	auto orient = nativeItem.Pose.Orientation + rootMotionCounteract.Rotation;
-	auto rotMatrix = orient.ToRotationMatrix();
-
-	auto pos = nativeItem.Pose.Position.ToVector3() + Vector3::Transform(rootMotionCounteract.Translation, rotMatrix);
-	auto translationMatrix = Matrix::CreateTranslation(pos);
-
-	auto scaleMatrix = Matrix::CreateScale(nativeItem.Pose.Scale);
-
-	// TODO: Should do this instead.
-	//_playerWorldMatrix = LaraItem->Pose.ToMatrix();
-
-	// Set player world matrix.
-	_playerWorldMatrix = scaleMatrix * rotMatrix * translationMatrix;
-	rItem.World = _playerWorldMatrix;
 
 	// Update extra head and torso rotations.
 	playerObject.LinearizedBones[LM_TORSO]->ExtraRotation = Lara.ExtraTorsoRot.ToQuaternion();
@@ -270,14 +245,8 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 	int mask = MESH_BITS(LM_HIPS) | MESH_BITS(LM_LTHIGH) | MESH_BITS(LM_LSHIN) | MESH_BITS(LM_LFOOT) | MESH_BITS(LM_RTHIGH) |
 			   MESH_BITS(LM_RSHIN) | MESH_BITS(LM_RFOOT) | MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 	
-    const auto spasmAnim = GetLaraSpasmAnimation(nativeItem);
-    const auto* hitFrame = GetLaraSpasmFrame(nativeItem, &spasmAnim);
-    const bool isSwimming = IsLaraSwimming(Lara.Control.WaterStatus);
-    const float waterSpasmWeight = hitFrame && isSwimming
-        ? std::clamp(g_GameFlow->GetSettings()->Animations.WaterSpasmEffectStrength, 0.0f, 1.0f) : 0.0f;
-    const bool useFullHitPose = hitFrame && !isSwimming;
-    const bool isSpasmActive = useFullHitPose || waterSpasmWeight > 0.0f;
-    if (waterSpasmWeight > 0.0f)
+    const bool useFullHitPose = hitFrame && waterSpasmWeight == 0.0f;
+    if (hitFrame && waterSpasmWeight > 0.0f)
         ApplyLaraWaterSpasmRotations(playerObject, *hitFrame, waterSpasmWeight);
 
 	auto gunType = Lara.Control.Weapon.GunType;
@@ -438,6 +407,49 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
 		break;
 		}
 	}
+}
+
+void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
+{
+    auto& rItem = _items[LaraItem->Index];
+    rItem.ItemNumber = LaraItem->Index;
+    const auto& nativeItem = g_Level.Items[rItem.ItemNumber];
+
+    if ((!force && rItem.DoneAnimations) || _moveableObjects.empty())
+        return;
+
+    auto& playerObject = *_moveableObjects[ID_LARA];
+    const auto& anim = GetAnimData(nativeItem);
+    const auto rootMotionCounteract = anim.GetRootMotionCounteraction(nativeItem.Animation.FrameNumber);
+    const auto orient = nativeItem.Pose.Orientation + rootMotionCounteract.Rotation;
+    const auto rotMatrix = orient.ToRotationMatrix();
+    const auto pos = nativeItem.Pose.Position.ToVector3() + Vector3::Transform(rootMotionCounteract.Translation, rotMatrix);
+
+    _playerWorldMatrix = Matrix::CreateScale(nativeItem.Pose.Scale) * rotMatrix * Matrix::CreateTranslation(pos);
+    rItem.World = _playerWorldMatrix;
+
+    const auto spasmAnim = GetLaraSpasmAnimation(nativeItem);
+    const auto* hitFrame = GetLaraSpasmFrame(nativeItem, &spasmAnim);
+    const float spasmStrength = hitFrame ? GetLaraSpasmStrength(Lara) : 0.0f;
+    const bool isSpasmActive = spasmStrength > 0.0f;
+    const bool isSwimming = IsLaraSwimming(Lara.Control.WaterStatus);
+    const float waterSpasmWeight = isSwimming && isSpasmActive ? spasmStrength : 0.0f;
+
+    if (isSpasmActive && !isSwimming && spasmStrength < 1.0f)
+    {
+        std::array<Matrix, NUM_LARA_MESHES> normalTransforms;
+        std::array<Quaternion, NUM_LARA_MESHES> normalOrientations;
+        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract, nullptr);
+        std::copy_n(rItem.AnimationTransforms, NUM_LARA_MESHES, normalTransforms.begin());
+        std::copy_n(rItem.BoneOrientations, NUM_LARA_MESHES, normalOrientations.begin());
+        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract, hitFrame);
+        BlendLaraSpasmPose(rItem, normalTransforms.data(), normalOrientations.data(), spasmStrength);
+    }
+    else
+    {
+        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract,
+            isSpasmActive ? hitFrame : nullptr, waterSpasmWeight);
+    }
 
     // Only the player tick records the hit pose and advances the visual transition.
     if (updateSpasmBlend)

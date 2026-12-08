@@ -13,6 +13,7 @@ local settings = Flow.Settings.new()
 	settings.Animations.poseTimeout = 0
 	settings.Animations.internalBlendDuration = 4
 	settings.Animations.spasmEffect = true
+    settings.Animations.spasmEffectStrength = 1.0
 	settings.Animations.crawlspasmEffect = true
     settings.Animations.waterspasmEffect = true
     settings.Animations.waterspasmEffectStrength = 0.5
