@@ -1184,7 +1184,7 @@ LaraSpasmAnimation GetLaraSpasmAnimation(const ItemInfo& item)
         { LA_CRAWL_HIT_FRONT, LA_CRAWL_HIT_LEFT, LA_CRAWL_HIT_BACK, LA_CRAWL_HIT_RIGHT }
     };
 
-    const bool isCrawling = std::find(CRAWL_STATES.begin(), CRAWL_STATES.end(), state) != CRAWL_STATES.end();
+    const bool isCrawling = Contains(CRAWL_STATES, state);
     const int posture = isCrawling ? 2 : player.Control.IsLow ? 1 : 0;
     return { ID_LARA, HIT_ANIMATIONS[posture][direction] };
 }

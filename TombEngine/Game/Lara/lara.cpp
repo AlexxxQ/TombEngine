@@ -464,6 +464,13 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 		return;
 	}
 
+    if (player.HitDirection != NO_VALUE && (IsClicked(In::Forward) || IsClicked(In::Back)))
+    {
+        player.HitDirection = NO_VALUE;
+        player.HitFrame = 0;
+        coll->Setup.EnableSpasm = false;
+    }
+
 	HandlePlayerExtraAnim(*item);
 	HandlePlayerBehaviorState(*item, *coll, PlayerBehaviorStateRoutineType::Control);
 	HandleLaraMovementParameters(item, coll);

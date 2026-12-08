@@ -615,26 +615,31 @@ bool TestBoundsCollideStatic(ItemInfo* item, const StaticMesh& mesh, int radius)
 }
 
 static void ApplyLaraContactSpasm(const ItemInfo& source, ItemInfo& item, LaraInfo& player,
-    const GameBoundingBox& bounds, const Vector3i& deltaPos)
+    const GameBoundingBox& bounds, const Vector3i& deltaPos, bool pushBlocked)
 {
-    player.LastSpasmContactTick = GlobalCounter;
     const bool tookDamageFromContact = player.SpasmDamageSource == source.Index &&
         (player.SpasmDamageTick == GlobalCounter || player.SpasmDamageTick == GlobalCounter - 1);
+    if (pushBlocked && !tookDamageFromContact)
+        return;
+
+    player.LastSpasmContactTick = GlobalCounter;
     if (tookDamageFromContact)
     {
         player.SpasmDamageSource = NO_VALUE;
         player.HitFrame = 0;
     }
 
-    // Calculate direction from enemy center to player relative to player's facing.
-    const int cx = (bounds.X1 + bounds.X2) / 2;
-    const int cz = (bounds.Z1 + bounds.Z2) / 2;
-    const float sinY = phd_sin(source.Pose.Orientation.y);
-    const float cosY = phd_cos(source.Pose.Orientation.y);
-    const int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
-    const int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
-    player.HitDirection = (unsigned short)(item.Pose.Orientation.y + ANGLE(180.0f) -
-        (short)phd_atan(dz, dx) + ANGLE(45.0f)) >> 14;
+    // Keep the first direction until the contact reaction expires.
+    if (player.HitDirection == NO_VALUE)
+    {
+        const int cx = (bounds.X1 + bounds.X2) / 2;
+        const int cz = (bounds.Z1 + bounds.Z2) / 2;
+        const float sinY = phd_sin(source.Pose.Orientation.y);
+        const float cosY = phd_cos(source.Pose.Orientation.y);
+        const int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
+        const int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
+        player.HitDirection = GetQuadrant((short)(item.Pose.Orientation.y + ANGLE(180.0f) - phd_atan(dz, dx)));
+    }
 
     if (player.HitFrame == 0 && !tookDamageFromContact)
         DoDamage(&item, 0);
@@ -685,7 +690,7 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
     if (player && player->Context.Vehicle != NO_VALUE)
     {
         if (shouldApplySpasm)
-            ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos);
+            ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos, false);
 
         return true;
     }
@@ -735,9 +740,6 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position = item0->Pose.Position + newDeltaPos;
 	}
 
-    if (shouldApplySpasm)
-        ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos);
-
 	coll->Setup.LowerFloorBound = NO_LOWER_BOUND;
 	coll->Setup.UpperFloorBound = -STEPUP_HEIGHT;
 	coll->Setup.LowerCeilingBound = 0;
@@ -757,6 +759,10 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position.x = coll->Setup.PrevPosition.x;
 		item1->Pose.Position.z = coll->Setup.PrevPosition.z;
 	}
+
+    const bool pushBlocked = object.intelligent && coll->CollisionType != CollisionType::None;
+    if (shouldApplySpasm)
+        ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos, pushBlocked);
 
 	// If player is interacting with an item, cancel it.
 	if (item1->IsLara())
@@ -1614,14 +1620,12 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 	bool isHarmless = !isPlayer && (item->Data.is<KayakInfo>() || item->Data.is<UPVInfo>());
     const bool isLarasVehicle = Lara.Context.Vehicle != NO_VALUE && Lara.Context.Vehicle == item->Index;
 	auto* player = isPlayer ? GetLaraInfo(item) : nullptr;
-	const int previousHitDirection = player ? player->HitDirection : NO_VALUE;
 
 	if (player)
 	{
-		player->HitDirection = NO_VALUE;
-
 		if (item->HitPoints <= 0)
 		{
+            player->HitDirection = NO_VALUE;
 			player->HitFrame = 0;
 			return;
 		}
@@ -1631,7 +1635,10 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 		if (player->LastSpasmContactTick == NO_VALUE ||
 			GlobalCounter - player->LastSpasmContactTick > SPASM_CONTACT_GRACE_TICKS + 1)
-			player->HitFrame = 0;
+        {
+            player->HitDirection = NO_VALUE;
+            player->HitFrame = 0;
+        }
 	}
 
 	if (Objects[item->ObjectNumber].intelligent)
@@ -1788,15 +1795,17 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 		}
 	}
 
-	if (player && player->HitDirection == NO_VALUE)
-	{
-		const int ticksSinceContact = GlobalCounter - player->LastSpasmContactTick;
-		if (previousHitDirection != NO_VALUE && player->LastSpasmContactTick != NO_VALUE &&
-			(ticksSinceContact == 0 || (coll->Setup.EnableSpasm && ticksSinceContact <= SPASM_CONTACT_GRACE_TICKS)))
-			player->HitDirection = previousHitDirection;
-		else
-			player->HitFrame = 0;
-	}
+    if (player)
+    {
+        const int ticksSinceContact = GlobalCounter - player->LastSpasmContactTick;
+        const bool keepReaction = player->LastSpasmContactTick != NO_VALUE &&
+            (ticksSinceContact == 0 || (coll->Setup.EnableSpasm && ticksSinceContact <= SPASM_CONTACT_GRACE_TICKS));
+        if (!keepReaction || player->HitDirection == NO_VALUE)
+        {
+            player->HitDirection = NO_VALUE;
+            player->HitFrame = 0;
+        }
+    }
 }
 
 void AIPickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)

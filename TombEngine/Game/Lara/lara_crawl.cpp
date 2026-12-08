@@ -13,7 +13,6 @@
 #include "Game/Lara/lara_collide.h"
 #include "Game/Lara/lara_flare.h"
 #include "Game/Lara/lara_helpers.h"
-#include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
 #include "Specific/Input/Input.h"
 #include "Specific/level.h"
 
@@ -378,8 +377,6 @@ void lara_col_crouch_turn_180(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_idle()
 void lara_as_crawl_idle(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Free;
@@ -533,8 +530,6 @@ void lara_col_crawl_idle(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_forward()
 void lara_as_crawl_forward(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Horizontal;
@@ -629,8 +624,6 @@ void lara_col_crawl_forward(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_back()
 void lara_as_crawl_back(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Horizontal;
@@ -717,8 +710,6 @@ void lara_col_crawl_back(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_left()
 void lara_as_crawl_turn_left(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
@@ -779,8 +770,6 @@ void lara_col_crawl_turn_left(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_right()
 void lara_as_crawl_turn_right(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
@@ -841,8 +830,6 @@ void lara_col_crawl_turn_right(ItemInfo* item, CollisionInfo* coll)
 // Collision: lara_col_crawl_turn_180()
 void lara_as_crawl_turn_180(ItemInfo* item, CollisionInfo* coll)
 {
-    coll->Setup.EnableSpasm = coll->Setup.EnableSpasm && g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;

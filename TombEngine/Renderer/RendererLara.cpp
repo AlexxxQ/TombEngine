@@ -159,7 +159,7 @@ bool Renderer::BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* 
         return true;
     }
 
-    std::array<Matrix, NUM_LARA_MESHES> localPose;
+    std::array<Matrix, NUM_LARA_MESHES> blendedPose;
     for (int i = 0; i < NUM_LARA_MESHES; i++)
     {
         const auto* parent = object->LinearizedBones[i]->Parent;
@@ -181,16 +181,13 @@ bool Renderer::BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* 
             !toLocal.Decompose(toScale, toRotation, toPosition))
             return false;
 
-        localPose[i] = Matrix::CreateScale(Vector3::Lerp(fromScale, toScale, alpha)) *
+        const auto localTransform = Matrix::CreateScale(Vector3::Lerp(fromScale, toScale, alpha)) *
             Matrix::CreateFromQuaternion(Quaternion::Slerp(fromRotation, toRotation, alpha)) *
             Matrix::CreateTranslation(Vector3::Lerp(fromPosition, toPosition, alpha));
+        blendedPose[i] = parent ? localTransform * blendedPose[parent->Index] : localTransform;
     }
 
-    for (int i = 0; i < NUM_LARA_MESHES; i++)
-    {
-        const auto* parent = object->LinearizedBones[i]->Parent;
-        result[i] = parent ? localPose[i] * result[parent->Index] : localPose[i];
-    }
+    std::copy(blendedPose.begin(), blendedPose.end(), result);
     return true;
 }
 
