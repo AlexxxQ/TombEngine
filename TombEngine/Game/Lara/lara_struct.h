@@ -537,14 +537,14 @@ enum LaraAnim
 																		// TODO: position commands in 302 may be stacked in 290, so can remove 302?
 	LA_CROUCH_PICKUP = 291,											// Crouching pickup
 	LA_CRAWL_PICKUP = 292,											// Crawling pickup
-	LA_CROUCH_HIT_BACK = 293,										// Jerk back crouching from damage
-	LA_CROUCH_HIT_FRONT = 294,										// Jerk forward crouching from damage
-	LA_CROUCH_HIT_LEFT = 295,										// Jerk right crouching from damage
-	LA_CROUCH_HIT_RIGHT = 296,										// Jerk left crouching from damage
-	LA_CRAWL_HIT_BACK = 297,										// Jerk forward crawling from damage
-	LA_CRAWL_HIT_FRONT = 298,										// Jerk back crawling from damage
-	LA_CRAWL_HIT_LEFT = 299,										// Jerk left crawling from damage
-	LA_CRAWL_HIT_RIGHT = 300,										// Jerk right crawling from damage
+	LA_CROUCH_HIT_FRONT = 293,
+	LA_CROUCH_HIT_BACK = 294,
+	LA_CROUCH_HIT_RIGHT = 295,
+	LA_CROUCH_HIT_LEFT = 296,
+	LA_CRAWL_HIT_FRONT = 297,
+	LA_CRAWL_HIT_BACK = 298,
+	LA_CRAWL_HIT_RIGHT = 299,
+	LA_CRAWL_HIT_LEFT = 300,
 	LA_CRAWL_DEATH = 301,											// Crawl death
 	LA_CRAWL_TO_HANG_END = 302,										// Crawl > hang (3/3)
 	LA_STAND_TO_CROUCH_ABORT = 303,									// Stand > crouch abort
@@ -1373,9 +1373,12 @@ struct LaraInfo
 	std::array<ItemInfo*, TARGET_COUNT_MAX> TargetList	= {};
 	std::array<ItemInfo*, TARGET_COUNT_MAX> LastTargets = {};
 
-	// TODO: Rewrite and restore spasm effect. Also move to PlayerEffectData?
+	// Spasm (hit) effect data.
 	int HitFrame	 = 0; // Frame index.
 	int HitDirection = 0; // Cardinal direction.
+	int LastSpasmContactTick = NO_VALUE;
+    int SpasmDamageSource = NO_VALUE;
+    int SpasmDamageTick = NO_VALUE;
 
 	// Item number? Only ever set to NO_VALUE or 1. Probably anim object ID. Might not be needed since AnimObjectID is kept in item.Animation.
 	int ExtraAnim = 0;

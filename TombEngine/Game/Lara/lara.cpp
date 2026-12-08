@@ -433,7 +433,7 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = true;
+	coll->Setup.EnableSpasm = g_GameFlow->GetSettings()->Animations.SpasmEffect;
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 	coll->Setup.PrevAnimObjectID = item->Animation.AnimObjectID;
@@ -464,6 +464,13 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 		return;
 	}
 
+    if (player.HitDirection != NO_VALUE && (IsClicked(In::Forward) || IsClicked(In::Back)))
+    {
+        player.HitDirection = NO_VALUE;
+        player.HitFrame = 0;
+        coll->Setup.EnableSpasm = false;
+    }
+
 	HandlePlayerExtraAnim(*item);
 	HandlePlayerBehaviorState(*item, *coll, PlayerBehaviorStateRoutineType::Control);
 	HandleLaraMovementParameters(item, coll);
@@ -490,6 +497,7 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 {
 	auto& player = GetLaraInfo(*item);
+    const auto& animations = g_GameFlow->GetSettings()->Animations;
 
 	player.Control.IsLow = false;
 	Camera.targetElevation = -ANGLE(22.0f);
@@ -508,7 +516,7 @@ void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.EnableSpasm = animations.SpasmEffect && animations.WaterSpasmEffect;
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 
@@ -564,6 +572,7 @@ void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 void LaraUnderwater(ItemInfo* item, CollisionInfo* coll)
 {
 	auto& player = GetLaraInfo(*item);
+    const auto& animations = g_GameFlow->GetSettings()->Animations;
 
 	player.Control.IsLow = false;
 
@@ -581,7 +590,8 @@ void LaraUnderwater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.EnableSpasm = player.Control.WaterStatus == WaterStatus::Underwater &&
+        animations.SpasmEffect && animations.WaterSpasmEffect;
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 
@@ -743,7 +753,7 @@ void UpdateLara(ItemInfo* item, bool isTitle)
 		ActionMap = actionMap;
 
 	// Update player animations.
-	g_Renderer.UpdateLaraAnimations(true);
+    g_Renderer.UpdateLaraAnimations(true, true);
 
 	// Update player effects.
 	HairEffect.Update(*item);

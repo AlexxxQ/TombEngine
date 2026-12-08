@@ -7,6 +7,7 @@ struct ItemInfo;
 namespace TEN::Entities::Vehicles
 {
 	void InitializeQuadBike(short itemNumber);
+    extern const VehicleSpasmAnimations QUAD_BIKE_SPASM_ANIMATIONS;
 
 	void QuadBikePlayerCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoQuadBikeMount(ItemInfo* quadBikeItem, ItemInfo* laraItem, VehicleMountType mountType);

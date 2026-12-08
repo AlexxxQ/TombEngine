@@ -232,6 +232,16 @@ namespace TEN::Renderer
 
 		Matrix _playerWorldMatrix;
 
+        struct LaraSpasmBlendState
+        {
+            int LastHitTick = NO_VALUE;
+            bool InterpolateJoints = false;
+            MoveableAnimBlendData Blend = {};
+            std::array<Matrix, BONE_COUNT_MAX> HitTransforms = {};
+        };
+
+        LaraSpasmBlendState _laraSpasmBlend;
+
 		// Preallocated pools of objects for avoiding new/delete.
 		// Items and effects are safe (can't be more than 1024 items in TR), 
 		// lights should be oversized (eventually ignore lights more than MAX_LIGHTS)
@@ -374,6 +384,12 @@ namespace TEN::Renderer
 		void BuildHierarchy(RendererObject* obj);
 		void BuildHierarchyRecursive(RendererObject* obj, RendererBone* node, RendererBone* parentNode);
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
+        void UpdateLaraBodyPose(RendererItem& item, RendererObject& object, const ItemInfo& nativeItem,
+            const RootMotionData& rootMotionCounteract, const FrameData* hitFrame, float waterSpasmWeight = 0.0f);
+        void UpdateLaraSpasmBlend(const RendererItem& item, bool isSpasmActive);
+        void ApplyLaraSpasmBlend(RendererItem& item);
+        void BlendLaraSpasmPose(RendererItem& item, const Matrix* from, const Quaternion* fromOrientations, float alpha);
+        bool BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha);
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);
@@ -466,6 +482,7 @@ namespace TEN::Renderer
 		void DrawLaraHolsters(RendererItem* itemToDraw, RendererRoom* room, RenderView& view, RendererPass rendererPass);
 		void DrawLaraJoints(RendererItem* itemToDraw, RendererRoom* room, RenderView& view, RendererPass rendererPass);
 		void DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, RenderView& view, RendererPass rendererPass);
+        Matrix GetLaraHairRootWorld(const RendererItem& item, int unitIndex, bool skinnedHair);
 		void DrawMesh(RendererItem* itemToDraw, RendererMesh* mesh, RendererObjectType type, int boneIndex, bool skinned, RenderView& view, RendererPass rendererPass);
 		void PrepareSimpleParticles(RenderView& view);
 		void PrepareParticleGroups(RenderView& view);
@@ -776,7 +793,8 @@ namespace TEN::Renderer
 		void ChangeScreenResolution(int width, int height, bool windowed, bool resyncWindow = true);
 		void FlipRooms(short roomNumber1, short roomNumber2);
 		void UpdateRoomCrossReferences(short roomNumber);
-		void UpdateLaraAnimations(bool force);
+        void UpdateLaraAnimations(bool force, bool updateSpasmBlend = false);
+        void ResetLaraSpasmBlend();
 		void UpdateItemAnimations(int itemNumber, bool force);
 		std::vector<BoundingSphere> GetSpheres(int itemNumber);
 		void GetBoneMatrix(short itemNumber, int jointIndex, Matrix* outMatrix);

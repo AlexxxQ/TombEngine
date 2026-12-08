@@ -173,6 +173,13 @@ namespace TEN::Entities::Vehicles
 		return (QuadBikeInfo*)quadBikeItem->Data;
 	}
 
+    const VehicleSpasmAnimations QUAD_BIKE_SPASM_ANIMATIONS =
+    {
+        { QBIKE_STATE_MOUNT_LEFT, QBIKE_STATE_MOUNT_RIGHT,
+          QBIKE_STATE_DISMOUNT_LEFT, QBIKE_STATE_DISMOUNT_RIGHT, NO_VALUE },
+        { QBIKE_ANIM_HIT_FRONT, QBIKE_ANIM_HIT_LEFT, QBIKE_ANIM_HIT_BACK, QBIKE_ANIM_HIT_RIGHT }
+    };
+
 	void InitializeQuadBike(short itemNumber)
 	{
 		auto* quadBikeItem = &g_Level.Items[itemNumber];

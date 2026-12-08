@@ -7,6 +7,7 @@ namespace TEN::Entities::Vehicles
 {
 	SkidooInfo* GetSkidooInfo(ItemInfo* skidooItem);
 	void InitializeSkidoo(short itemNumber);
+    extern const VehicleSpasmAnimations SKIDOO_SPASM_ANIMATIONS;
 
 	void SkidooPlayerCollision(short skidooItemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoSkidooMount(ItemInfo* skidooItem, ItemInfo* laraItem, VehicleMountType mountType);

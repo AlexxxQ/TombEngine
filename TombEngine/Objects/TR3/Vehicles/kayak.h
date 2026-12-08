@@ -8,6 +8,7 @@ namespace TEN::Entities::Vehicles
 {
 	KayakInfo* GetKayakInfo(ItemInfo* kayakItem);
 	void InitializeKayak(short itemNumber);
+    extern const VehicleSpasmAnimations KAYAK_SPASM_ANIMATIONS;
 
 	void KayakPlayerCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoKayakMount(ItemInfo* kayakItem, ItemInfo* laraItem, VehicleMountType mountType);

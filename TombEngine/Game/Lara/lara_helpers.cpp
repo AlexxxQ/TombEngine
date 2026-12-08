@@ -1,6 +1,7 @@
 #include "framework.h"
 #include "Game/Lara/lara_helpers.h"
 
+#include "Game/Animation/Animation.h"
 #include "Game/camera.h"
 #include "Game/collision/collide_room.h"
 #include "Game/collision/floordata.h"
@@ -1149,6 +1150,70 @@ const LaraInfo& GetLaraInfo(const ItemInfo& item)
 	return *player;
 }
 
+LaraSpasmAnimation GetLaraSpasmAnimation(const ItemInfo& item)
+{
+    using namespace TEN::Entities::Vehicles;
+
+    const auto& player = GetLaraInfo(item);
+    const auto objectID = item.Animation.AnimObjectID;
+    const int state = item.Animation.ActiveState;
+    const int direction = player.HitDirection >= NORTH && player.HitDirection < WEST ? player.HitDirection : WEST;
+
+    switch (objectID)
+    {
+    case ID_KAYAK_LARA_ANIMS:
+        return { objectID, KAYAK_SPASM_ANIMATIONS.GetAnimation(state, direction) };
+    case ID_MOTORBIKE_LARA_ANIMS:
+        return { objectID, MOTORBIKE_SPASM_ANIMATIONS.GetAnimation(state, direction) };
+    case ID_SNOWMOBILE_LARA_ANIMS:
+        return { objectID, SKIDOO_SPASM_ANIMATIONS.GetAnimation(state, direction) };
+    case ID_QUAD_LARA_ANIMS:
+        return { objectID, QUAD_BIKE_SPASM_ANIMATIONS.GetAnimation(state, direction) };
+    default:
+        break;
+    }
+
+    if (player.Context.Vehicle != NO_VALUE)
+        return { objectID, NO_VALUE };
+
+    // Columns follow CardinalDirection: north, east, south, west.
+    constexpr LaraAnim HIT_ANIMATIONS[][4] =
+    {
+        { LA_STAND_HIT_FRONT, LA_STAND_HIT_LEFT, LA_STAND_HIT_BACK, LA_STAND_HIT_RIGHT },
+        { LA_CROUCH_HIT_FRONT, LA_CROUCH_HIT_LEFT, LA_CROUCH_HIT_BACK, LA_CROUCH_HIT_RIGHT },
+        { LA_CRAWL_HIT_FRONT, LA_CRAWL_HIT_LEFT, LA_CRAWL_HIT_BACK, LA_CRAWL_HIT_RIGHT }
+    };
+
+    const bool isCrawling = Contains(CRAWL_STATES, state);
+    const int posture = isCrawling ? 2 : player.Control.IsLow ? 1 : 0;
+    return { ID_LARA, HIT_ANIMATIONS[posture][direction] };
+}
+
+float GetLaraSpasmStrength(const LaraInfo& player)
+{
+    const auto& animations = g_GameFlow->GetSettings()->Animations;
+    if (IsLaraSwimming(player.Control.WaterStatus))
+        return std::clamp(animations.WaterSpasmEffectStrength, 0.0f, 1.0f);
+
+    if (player.Context.Vehicle != NO_VALUE)
+        return 1.0f;
+
+    return std::clamp(animations.SpasmEffectStrength, 0.0f, 1.0f);
+}
+
+const TEN::Animation::FrameData* GetLaraSpasmFrame(const ItemInfo& item, const LaraSpasmAnimation* spasmAnimation)
+{
+    const auto& player = GetLaraInfo(item);
+    if (player.HitDirection < 0)
+        return nullptr;
+
+    const auto animation = spasmAnimation ? *spasmAnimation : GetLaraSpasmAnimation(item);
+    if (animation.Number == NO_VALUE)
+        return nullptr;
+
+    return &TEN::Animation::GetFrame(animation.ObjectID, animation.Number, player.HitFrame);
+}
+
 LaraInfo*& GetLaraInfo(ItemInfo* item)
 {
 	if (item->ObjectNumber == ID_LARA)
@@ -1158,6 +1223,11 @@ LaraInfo*& GetLaraInfo(ItemInfo* item)
 
 	auto& firstPlayerItem = *FindItem(ID_LARA);
 	return (LaraInfo*&)firstPlayerItem.Data;
+}
+
+bool IsLaraSwimming(WaterStatus status)
+{
+    return status == WaterStatus::TreadWater || status == WaterStatus::Underwater;
 }
 
 PlayerWaterData GetPlayerWaterData(ItemInfo& item)

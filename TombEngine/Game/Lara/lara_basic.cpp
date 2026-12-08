@@ -53,8 +53,7 @@ void lara_as_special(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_null(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 }
 
 void lara_as_controlled(ItemInfo* item, CollisionInfo* coll)
@@ -62,8 +61,7 @@ void lara_as_controlled(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.flags = CF_FOLLOW_CENTER;
 
 	if (item->Animation.FrameNumber == (GetAnimData(*item).EndFrameNumber - 1))
@@ -80,8 +78,7 @@ void lara_as_controlled_no_look(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 }
 
 void lara_as_controlled_no_look_follow(ItemInfo* item, CollisionInfo* coll)
@@ -89,8 +86,7 @@ void lara_as_controlled_no_look_follow(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.flags = CF_FOLLOW_CENTER;
 	Camera.laraNode = LM_HEAD;
 	Camera.targetElevation = -ANGLE(25.0f);
@@ -103,8 +99,7 @@ void lara_as_vault(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 
 	EasePlayerElevation(item, player.Context.ProjectedFloorHeight - item->Pose.Position.y);
 	item->Pose.Orientation.Lerp(player.Context.TargetOrientation, 0.4f);
@@ -119,8 +114,7 @@ void lara_as_auto_jump(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 
 	item->Pose.Orientation.Lerp(player.Context.TargetOrientation, 0.4f);
 }
@@ -949,8 +943,7 @@ void lara_as_death(ItemInfo* item, CollisionInfo* coll)
 
 	item->Animation.Velocity.z = 0.0f;
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 
 	ResetPlayerTurnRateY(*item);
 
