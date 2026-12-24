@@ -6,6 +6,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_fire.h"
+#include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_tests.h"
 #include "Game/control/control.h"
 #include "Game/spotcam.h"
@@ -105,53 +106,24 @@ static int GetNormalizedArmAnimFrame(GAME_OBJECT_ID animObjectID, int frameNumbe
 	return 0;
 }
 
-void Renderer::UpdateLaraAnimations(bool force)
+void Renderer::SetLaraExtraRotations(RendererObject& playerObject)
 {
-	auto& rItem = _items[LaraItem->Index];
-	rItem.ItemNumber = LaraItem->Index;
-	const auto& nativeItem = g_Level.Items[rItem.ItemNumber];
-
-	if (!force && rItem.DoneAnimations)
-		return;
-
-	if (_moveableObjects.empty())
-		return;
-
-	auto& playerObject = *_moveableObjects[ID_LARA];
-
 	// Clear extra rotations.
 	for (auto* bonePtr : playerObject.LinearizedBones)
 		bonePtr->ExtraRotation = Quaternion::Identity;
 
-	const auto& anim = GetAnimData(nativeItem);
-	auto rootMotionCounteract = anim.GetRootMotionCounteraction(nativeItem.Animation.FrameNumber);
-
-	auto orient = nativeItem.Pose.Orientation + rootMotionCounteract.Rotation;
-	auto rotMatrix = orient.ToRotationMatrix();
-
-	auto pos = nativeItem.Pose.Position.ToVector3() + Vector3::Transform(rootMotionCounteract.Translation, rotMatrix);
-	auto translationMatrix = Matrix::CreateTranslation(pos);
-
-	auto scaleMatrix = Matrix::CreateScale(nativeItem.Pose.Scale);
-
-	// TODO: Should do this instead.
-	//_playerWorldMatrix = LaraItem->Pose.ToMatrix();
-
-	// Set player world matrix.
-	_playerWorldMatrix = scaleMatrix * rotMatrix * translationMatrix;
-	rItem.World = _playerWorldMatrix;
-
 	// Update extra head and torso rotations.
 	playerObject.LinearizedBones[LM_TORSO]->ExtraRotation = Lara.ExtraTorsoRot.ToQuaternion();
 	playerObject.LinearizedBones[LM_HEAD]->ExtraRotation = Lara.ExtraHeadRot.ToQuaternion();
+}
 
+void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObject, const ItemInfo& nativeItem,
+    const RootMotionData& rootMotionCounteract, const FrameData* poseOverride)
+{
 	// First calculate matrices for legs, hips, head, and torso.
 	int mask = MESH_BITS(LM_HIPS) | MESH_BITS(LM_LTHIGH) | MESH_BITS(LM_LSHIN) | MESH_BITS(LM_LFOOT) | MESH_BITS(LM_RTHIGH) |
 			   MESH_BITS(LM_RSHIN) | MESH_BITS(LM_RFOOT) | MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 	
-	const auto& frame = GetFrame(*LaraItem);
-	UpdateAnimation(&rItem, playerObject, frame, mask, false, LaraItem->Animation.Blend.IsEnabled() ? &LaraItem->Animation.Blend : nullptr, &rootMotionCounteract);
-
 	auto gunType = Lara.Control.Weapon.GunType;
 	auto handStatus = Lara.Control.HandStatus;
 
@@ -162,13 +134,23 @@ void Renderer::UpdateLaraAnimations(bool force)
 		handStatus = HandStatus::WeaponReady;
 	}
 
+    const bool useBodyArms = (gunType != LaraWeaponType::Flare && (handStatus == HandStatus::Free || handStatus == HandStatus::Busy)) ||
+        (gunType == LaraWeaponType::Flare && !Lara.Flare.ControlLeft);
+    const bool overrideBodyFrame = poseOverride && !useBodyArms;
+    const auto& frame = overrideBodyFrame ? *poseOverride : GetFrame(nativeItem);
+    const auto* bodyBlend = !overrideBodyFrame && nativeItem.Animation.Blend.IsEnabled()
+        ? &nativeItem.Animation.Blend : nullptr;
+    UpdateAnimation(&rItem, playerObject, frame, mask, false, bodyBlend, &rootMotionCounteract);
+
 	// Arms based on current weapon status.
-	if (gunType != LaraWeaponType::Flare && (handStatus == HandStatus::Free || handStatus == HandStatus::Busy) ||
-		gunType == LaraWeaponType::Flare && !Lara.Flare.ControlLeft)
+    if (useBodyArms)
 	{
-		// Both arms.
-		mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND) | MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
-		UpdateAnimation(&rItem, playerObject, frame, mask, false, LaraItem->Animation.Blend.IsEnabled() ? &LaraItem->Animation.Blend : nullptr);
+        mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND) |
+            MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
+        UpdateAnimation(&rItem, playerObject, frame, mask, false, bodyBlend);
+
+        if (poseOverride)
+            UpdateAnimation(&rItem, playerObject, *poseOverride, ALL_JOINT_BITS);
 	}
 	else
 	{
@@ -202,7 +184,7 @@ void Renderer::UpdateLaraAnimations(bool force)
 			// Left arm.
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
-			if (ShouldAnimateUpperBody(gunType))
+            if (!poseOverride && ShouldAnimateUpperBody(gunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& leftArmFrame = GetAnimData(Lara.LeftArm.AnimObjectID, Lara.LeftArm.AnimNumber).Frames[Lara.LeftArm.FrameNumber];
@@ -210,7 +192,7 @@ void Renderer::UpdateLaraAnimations(bool force)
 
 			// Right arm.
 			mask = MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
-			if (ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
+            if (!poseOverride && ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& rightArmFrame = GetAnimData(Lara.RightArm.AnimObjectID, Lara.RightArm.AnimNumber).Frames[Lara.RightArm.FrameNumber];
@@ -283,7 +265,7 @@ void Renderer::UpdateLaraAnimations(bool force)
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
 			// HACK: Mask head and torso when taking out flare.
-			if (!Lara.Control.IsLow &&
+            if (!poseOverride && !Lara.Control.IsLow &&
 				Lara.LeftArm.AnimNumber > 1 &&
 				Lara.LeftArm.AnimNumber < 4)
 			{
@@ -294,12 +276,33 @@ void Renderer::UpdateLaraAnimations(bool force)
 
 			// Right arm.
 			mask = MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
-			const auto& rightFrame = GetFrame(*LaraItem);
-			UpdateAnimation(&rItem, playerObject, rightFrame, mask);
+            UpdateAnimation(&rItem, playerObject, frame, mask);
 		}
 		break;
 		}
 	}
+}
+
+void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
+{
+    auto& rItem = _items[LaraItem->Index];
+    rItem.ItemNumber = LaraItem->Index;
+    const auto& nativeItem = g_Level.Items[rItem.ItemNumber];
+
+    if ((!force && rItem.DoneAnimations) || _moveableObjects.empty())
+        return;
+
+    auto& playerObject = *_moveableObjects[ID_LARA];
+    const auto& anim = GetAnimData(nativeItem);
+    const auto rootMotionCounteract = anim.GetRootMotionCounteraction(nativeItem.Animation.FrameNumber);
+    const auto orient = nativeItem.Pose.Orientation + rootMotionCounteract.Rotation;
+    const auto rotMatrix = orient.ToRotationMatrix();
+    const auto pos = nativeItem.Pose.Position.ToVector3() + Vector3::Transform(rootMotionCounteract.Translation, rotMatrix);
+
+    _playerWorldMatrix = Matrix::CreateScale(nativeItem.Pose.Scale) * rotMatrix * Matrix::CreateTranslation(pos);
+    rItem.World = _playerWorldMatrix;
+
+    UpdateLaraPoseWithSpasm(rItem, playerObject, nativeItem, rootMotionCounteract, force, updateSpasmBlend);
 
 	// Copy matrices in player object.
 	for (int m = 0; m < NUM_LARA_MESHES; m++)
@@ -375,6 +378,35 @@ void Renderer::DrawLara(RenderView& view, RendererPass rendererPass)
 	DrawLaraHair(item, room, view, rendererPass);
 }
 
+// Reproduce BlendBoneMatrices for a classic vertex with one active bone.
+static Matrix GetClassicLaraBone(const Matrix& bone)
+{
+    auto rotation = Quaternion::Identity;
+    const float trace = bone._11 + bone._22 + bone._33;
+    if (trace > 0.0f)
+        rotation = Quaternion(bone._32 - bone._23, bone._13 - bone._31, bone._21 - bone._12, 1.0f + trace);
+    else if (bone._11 > bone._22 && bone._11 > bone._33)
+        rotation = Quaternion(1.0f + bone._11 - bone._22 - bone._33, bone._12 + bone._21, bone._13 + bone._31, bone._32 - bone._23);
+    else if (bone._22 > bone._33)
+        rotation = Quaternion(bone._12 + bone._21, 1.0f + bone._22 - bone._11 - bone._33, bone._23 + bone._32, bone._13 - bone._31);
+    else
+        rotation = Quaternion(bone._13 + bone._31, bone._23 + bone._32, 1.0f + bone._33 - bone._11 - bone._22, bone._21 - bone._12);
+
+    rotation.Normalize();
+    auto result = Matrix::CreateFromQuaternion(rotation).Transpose();
+    result.Translation(bone.Translation());
+    return result;
+}
+
+Matrix Renderer::GetLaraHairRootWorld(const RendererItem& item, int unitIndex, bool skinnedHair)
+{
+    const auto& root = item.InterpolatedAnimationTransforms[HairUnit::GetRootMeshID(unitIndex)];
+    if (!skinnedHair && GetSkinningMode(*_moveableObjects[ID_LARA], item.SkinIndex) == SkinningMode::Classic)
+        return GetClassicLaraBone(root) * item.InterpolatedWorld;
+
+    return root * item.InterpolatedWorld;
+}
+
 void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, RenderView& view, RendererPass rendererPass)
 {
 	bool forceValue = g_GameFlow->CurrentFreezeMode == FreezeMode::Player;
@@ -396,7 +428,7 @@ void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, Render
 		const auto& rendererObject = *_moveableObjects[unit.ObjectID];
 
 		_stObjects.Objects[0].World = Matrix::Identity;
-		_stObjects.Bones[0] = itemToDraw->InterpolatedAnimationTransforms[HairUnit::GetRootMeshID(i)] * itemToDraw->InterpolatedWorld;
+        _stObjects.Bones[0] = GetLaraHairRootWorld(*itemToDraw, i, skinned);
 		_stObjects.Skinned = (int)(skinned ? SkinningMode::Full : SkinningMode::None);
 
 		ReflectMatrixOptionally(_stObjects.Bones[0]);
@@ -408,7 +440,7 @@ void Renderer::DrawLaraHair(RendererItem* itemToDraw, RendererRoom* room, Render
 			if ((segment.Position - segment.PrevPosition).Length() > CLICK(2))
 				segment.StoreInterpolationData();
 
-			auto worldMatrix = 
+			auto worldMatrix =
 				Matrix::CreateFromQuaternion(
 					Quaternion::Lerp(segment.PrevOrientation, segment.Orientation, GetInterpolationFactor(forceValue))) *
 				Matrix::CreateTranslation(

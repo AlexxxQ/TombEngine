@@ -36,8 +36,7 @@ void lara_as_hang(ItemInfo* item, CollisionInfo* coll)
 		return;
 	}
 
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	coll->Setup.Mode = CollisionProbeMode::FreeFlat;
 	Camera.targetAngle = 0;
 	Camera.targetElevation = -ANGLE(45.0f);
@@ -216,8 +215,7 @@ void lara_as_shimmy_left(ItemInfo* item, CollisionInfo* coll)
 
 	lara->Control.Look.Mode = LookMode::Vertical;
 	coll->Setup.Mode = CollisionProbeMode::FreeFlat;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetAngle = 0;
 	Camera.targetElevation = -ANGLE(45.0f);
 
@@ -245,8 +243,7 @@ void lara_as_shimmy_right(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::Vertical;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	coll->Setup.Mode = CollisionProbeMode::FreeFlat;
 	Camera.targetAngle = 0;
 	Camera.targetElevation = -ANGLE(45.0f);
@@ -282,6 +279,5 @@ void lara_as_shimmy_corner(ItemInfo* item, CollisionInfo* coll)
 // Collision:	lara_default_col()
 void lara_as_handstand(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 }

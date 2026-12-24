@@ -12,6 +12,7 @@
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_flare.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Game/Sink.h"
 #include "Objects/TR3/Vehicles/kayak_info.h"
@@ -109,9 +110,6 @@ namespace TEN::Entities::Vehicles
 		KAYAK_ANIM_PADDLE_FORWARD_END = 7,		// Unused.
 		KAYAK_ANIM_PADDLE_FORWARD = 8,			// Unused.
 		KAYAK_ANIM_PADDLE_FORWARD_START = 9,	// Unused.
-		KAYAK_ANIM_HIT_BACK = 10,
-		KAYAK_ANIM_HIT_FRONT = 11,
-		KAYAK_ANIM_HIT_RIGHT = 12,
 		KAYAK_ANIM_CAPSIZE_LEFT = 13,			// Unused.
 		KAYAK_ANIM_DISMOUNT_START = 14,
 		KAYAK_ANIM_PADDLE_LEFT = 15,
@@ -128,11 +126,16 @@ namespace TEN::Entities::Vehicles
 		KAYAK_ANIM_HOLD_PADDLE_LEFT = 26,
 		KAYAK_ANIM_HOLD_PADDLE_RIGHT = 27,
 		KAYAK_ANIM_MOUNT_LEFT = 28,
-		KAYAK_ANIM_HIT_LEFT = 29,
 		KAYAK_ANIM_CAPSIZE_RIGHT = 30,			// Unused.
 		KAYAK_ANIM_CAPSIZE_RECOVER_RIGHT = 31,	// Unused.
 		KAYAK_ANIM_DISMOUNT_RIGHT = 32
 	};
+
+    bool IsKayakSpasmBlocked(int state)
+    {
+        return state == KAYAK_STATE_MOUNT_LEFT || state == KAYAK_STATE_MOUNT_RIGHT ||
+            state == KAYAK_STATE_DISMOUNT || state == KAYAK_STATE_DISMOUNT_LEFT || state == KAYAK_STATE_DISMOUNT_RIGHT;
+    }
 
 	KayakInfo* GetKayakInfo(ItemInfo* kayakItem)
 	{
@@ -1096,7 +1099,7 @@ namespace TEN::Entities::Vehicles
 		lara->Control.HandStatus = HandStatus::Busy;
 		lara->Control.Weapon.GunType = LaraWeaponType::None;
 		lara->ExtraAnim = 1;
-		lara->HitDirection = -1;
+		ClearLaraSpasmDirection(*lara);
 	}
 
 	void KayakItemControl(short itemNumber)

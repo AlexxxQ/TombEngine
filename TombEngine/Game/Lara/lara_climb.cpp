@@ -34,8 +34,7 @@ void lara_col_climb_end(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_end(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.flags = CF_FOLLOW_CENTER;
 	Camera.targetAngle = -ANGLE(45.0f);
 }
@@ -120,8 +119,7 @@ void lara_col_climb_down(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_down(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetElevation = -ANGLE(45.0f);
 
 	// Overhang hook.
@@ -194,8 +192,7 @@ void lara_col_climb_up(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_up(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetElevation = ANGLE(30.0f);
 }
 
@@ -213,8 +210,7 @@ void lara_col_climb_right(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_right(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetAngle = ANGLE(30.0f);
 	Camera.targetElevation = -ANGLE(15.0f);
 
@@ -236,8 +232,7 @@ void lara_col_climb_left(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_left(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetAngle = -ANGLE(30.0f);
 	Camera.targetElevation = -ANGLE(15.0f);
 
@@ -394,8 +389,7 @@ void lara_as_climb_idle(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_stepoff_left(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetAngle = -ANGLE(60.0f);
 	Camera.targetElevation = -ANGLE(15.0f);
 
@@ -404,8 +398,7 @@ void lara_as_climb_stepoff_left(ItemInfo* item, CollisionInfo* coll)
 
 void lara_as_climb_stepoff_right(ItemInfo* item, CollisionInfo* coll)
 {
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.targetAngle = ANGLE(60.0f);
 	Camera.targetElevation = -ANGLE(15.0f);
 

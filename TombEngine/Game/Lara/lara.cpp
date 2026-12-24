@@ -33,6 +33,7 @@
 #include "Game/Lara/lara_swim.h"
 #include "Game/Lara/lara_tests.h"
 #include "Game/Lara/PlayerStateMachine.h"
+#include "Game/Lara/spasm.h"
 #include "Game/misc.h"
 #include "Game/savegame.h"
 #include "Objects/Generic/Doors/generic_doors.h"
@@ -433,7 +434,7 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = true;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 	coll->Setup.PrevAnimObjectID = item->Animation.AnimObjectID;
@@ -463,6 +464,8 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 		DoObjectCollision(item, coll);
 		return;
 	}
+
+    CancelLaraSpasmOnMove(player, coll->Setup);
 
 	HandlePlayerExtraAnim(*item);
 	HandlePlayerBehaviorState(*item, *coll, PlayerBehaviorStateRoutineType::Control);
@@ -508,7 +511,7 @@ void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 
@@ -581,7 +584,7 @@ void LaraUnderwater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 
@@ -743,7 +746,7 @@ void UpdateLara(ItemInfo* item, bool isTitle)
 		ActionMap = actionMap;
 
 	// Update player animations.
-	g_Renderer.UpdateLaraAnimations(true);
+    g_Renderer.UpdateLaraAnimations(true, true);
 
 	// Update player effects.
 	HairEffect.Update(*item);

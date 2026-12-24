@@ -1,6 +1,7 @@
 #include "framework.h"
 #include "Game/Lara/lara_helpers.h"
 
+#include "Game/Animation/Animation.h"
 #include "Game/camera.h"
 #include "Game/collision/collide_room.h"
 #include "Game/collision/floordata.h"
@@ -1158,6 +1159,11 @@ LaraInfo*& GetLaraInfo(ItemInfo* item)
 
 	auto& firstPlayerItem = *FindItem(ID_LARA);
 	return (LaraInfo*&)firstPlayerItem.Data;
+}
+
+bool IsLaraSwimming(WaterStatus status)
+{
+    return status == WaterStatus::TreadWater || status == WaterStatus::Underwater;
 }
 
 PlayerWaterData GetPlayerWaterData(ItemInfo& item)

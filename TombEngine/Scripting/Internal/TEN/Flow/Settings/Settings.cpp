@@ -132,6 +132,26 @@ namespace TEN::Scripting
 		// @tfield[opt=4] int internalBlendDuration Default blend duration in frames for internal hardcoded player animation transitions, such as death, slide or fall animations.
 		"internalBlendDuration", &AnimSettings::InternalBlendDuration,
 
+		/// Spasm effect.
+		// @tfield[opt=true] bool spasmEffect If enabled, player will react with a hit spasm animation when colliding with enemies.
+		"spasmEffect", &AnimSettings::SpasmEffect,
+
+        /// Blend weight for on-foot hit reactions.
+        // @tfield[opt=1.0] float spasmEffectStrength Valid range is 0.0 to 1.0.
+        "spasmEffectStrength", &AnimSettings::SpasmEffectStrength,
+
+		/// Hit spasm animations while crawling.
+		// @tfield[opt=true] bool crawlspasmEffect Enable hit reactions while crawling when spasmEffect is enabled.
+		"crawlspasmEffect", &AnimSettings::CrawlSpasmEffect,
+
+        /// Hit spasm animations while swimming.
+        // @tfield[opt=true] bool waterspasmEffect Enable hit reactions at the surface and underwater when spasmEffect is enabled.
+        "waterspasmEffect", &AnimSettings::WaterSpasmEffect,
+
+        /// Blend weight for hit reactions while swimming.
+        // @tfield[opt=0.5] float waterspasmEffectStrength Valid range is 0.0 to 1.0.
+        "waterspasmEffectStrength", &AnimSettings::WaterSpasmEffectStrength,
+
 		/// Pose timeout.
 		// @tfield[opt=20] int poseTimeout If this setting is larger than 0, idle standing pose animation will be performed after given timeout (in seconds).
 		"poseTimeout", &AnimSettings::PoseTimeout);

@@ -280,7 +280,6 @@ void lara_as_surface_climb_out(ItemInfo* item, CollisionInfo* coll)
 	auto& player = GetLaraInfo(*item);
 
 	player.Control.Look.Mode = LookMode::None;
-	coll->Setup.EnableObjectPush = false;
-	coll->Setup.EnableSpasm = false;
+    coll->Setup.DisableObjectPushAndSpasm();
 	Camera.flags = CF_FOLLOW_CENTER;	// Forces the camera to follow Lara instead of snapping.
 }

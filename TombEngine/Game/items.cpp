@@ -12,6 +12,7 @@
 #include "Game/effects/tomb4fx.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/pickup/pickup.h"
 #include "Game/savegame.h"
 #include "Game/Setup.h"
@@ -753,7 +754,11 @@ void UpdateAllItems()
 				g_GameScript->ExecuteFunction(item.Callbacks[(int)EntityCallbackPoint::PreLoop], item.Index);
 
 			if (Objects[item.ObjectNumber].control)
-				Objects[item.ObjectNumber].control(item.Index);
+            {
+                const int previousSource = SetLaraSpasmDamageSource(item);
+                Objects[item.ObjectNumber].control(item.Index);
+                RestoreLaraSpasmDamageSource(previousSource);
+            }
 
 			if (!item.Callbacks[(int)EntityCallbackPoint::PostLoop].empty())
 				g_GameScript->ExecuteFunction(item.Callbacks[(int)EntityCallbackPoint::PostLoop], item.Index);
@@ -831,6 +836,8 @@ void DoDamage(ItemInfo* item, int damage, bool silent)
 			}
 
 			int damageDelta = std::max(0, oldHitPoints - item->HitPoints);
+            RecordLaraSpasmDamage(*item, damageDelta);
+
 			SaveGame::Statistics.Game.DamageTaken += damageDelta;
 			SaveGame::Statistics.Level.DamageTaken += damageDelta;
 		}

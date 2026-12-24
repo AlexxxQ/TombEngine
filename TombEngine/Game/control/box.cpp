@@ -46,6 +46,7 @@
 #include "Game/itemdata/creature_info.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/items.h"
 #include "Game/misc.h"
 #include "Game/pickup/pickup.h"
@@ -1207,7 +1208,7 @@ void CreatureKill(ItemInfo* creatureItem, int creatureAnimNumber, int playerExtr
 	player.Control.HandStatus = HandStatus::Busy;
 	player.Control.Weapon.GunType = LaraWeaponType::None;
 	player.ExtraAnim = 1;
-	player.HitDirection = -1;
+	ClearLaraSpasmDirection(player);
 
 	Camera.pos.RoomNumber = playerItem.RoomNumber;
 	Camera.flags = CF_FOLLOW_CENTER;

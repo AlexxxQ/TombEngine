@@ -10,6 +10,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Renderer/Renderer.h"
 #include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
@@ -86,7 +87,7 @@ namespace TEN::Effects::Hair
 		else
 		{
 			// Get water height.
-			auto pos = item.Pose.Position + Vector3i(GetWaterProbeOffset(item));
+			auto pos = item.Pose.Position + Vector3i(GetLaraSpasmBoundsCenter(item));
 			int roomNumber = item.RoomNumber;
 			int waterHeight = GetPointCollision(pos, roomNumber).GetWaterTopHeight();
 
@@ -160,41 +161,6 @@ namespace TEN::Effects::Hair
 		return g_GameFlow->GetSettings()->Hair[GetHairTypeIndex(hairUnitID, isYoung)].Offset;
 	}
 
-	Vector3 HairUnit::GetWaterProbeOffset(const ItemInfo& item)
-	{
-		const auto& player = GetLaraInfo(item);
-
-		// TODO: Not needed?
-		if (player.HitDirection >= 0)
-		{
-			int animNumber = 0;
-			switch (player.HitDirection)
-			{
-			case NORTH:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_FRONT : LA_STAND_HIT_FRONT;
-				break;
-
-			case SOUTH:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_BACK : LA_STAND_HIT_BACK;
-				break;
-
-			case EAST:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_LEFT : LA_STAND_HIT_LEFT;
-				break;
-
-			default:
-				animNumber = (player.Control.IsLow) ? LA_CROUCH_HIT_RIGHT : LA_STAND_HIT_RIGHT;
-				break;
-			}
-
-			const auto& frame = GetAnimData(item.ObjectNumber, animNumber).Frames[player.HitFrame];
-			return frame.BoundingBox.GetCenter();
-		}
-
-		const auto& frame = GetFrame(item);
-		return frame.BoundingBox.GetCenter();
-	}
-	
 	Quaternion HairUnit::GetSegmentOrientation(const Vector3& origin, const Vector3& target, const Quaternion& baseOrient)
 	{
 		// Calculate absolute orientation.

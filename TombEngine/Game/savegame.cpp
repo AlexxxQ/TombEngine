@@ -19,6 +19,7 @@
 #include "Game/itemdata/creature_info.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_initialise.h"
+#include "Game/Lara/spasm.h"
 #include "Game/misc.h"
 #include "Game/Sink.h"
 #include "Game/spotcam.h"
@@ -732,8 +733,8 @@ const std::vector<unsigned char> SaveGame::Build()
 	lara.add_extra_torso_rot(&FromEulerAngles(Lara.ExtraTorsoRot));
 	lara.add_flare(flareOffset);
 	lara.add_highest_location(Lara.HighestLocation);
-	lara.add_hit_direction(Lara.HitDirection);
-	lara.add_hit_frame(Lara.HitFrame);
+	lara.add_hit_direction(Lara.Spasm.HitDirection);
+	lara.add_hit_frame(Lara.Spasm.HitFrame);
 	lara.add_inventory(inventoryOffset);
 	lara.add_left_arm(leftArmOffset);
 	lara.add_location(Lara.Location);
@@ -2168,8 +2169,7 @@ static void ParsePlayer(const Save::SaveGame* s)
 	Lara.Flare.ControlLeft = s->lara()->flare()->control_left();
 	Lara.Flare.Frame = s->lara()->flare()->frame();
 	Lara.HighestLocation = s->lara()->highest_location();
-	Lara.HitDirection = s->lara()->hit_direction();
-	Lara.HitFrame = s->lara()->hit_frame();
+    RestoreLaraSpasm(Lara, s->lara()->hit_direction(), s->lara()->hit_frame());
 	Lara.Inventory.BeetleComponents = s->lara()->inventory()->beetle_components();
 	Lara.Inventory.BeetleLife = s->lara()->inventory()->beetle_life();
 	Lara.Inventory.BigWaterskin = s->lara()->inventory()->big_waterskin();

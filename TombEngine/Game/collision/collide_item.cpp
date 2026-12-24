@@ -2,6 +2,7 @@
 #include "Game/collision/collide_item.h"
 
 #include "Game/Animation/Animation.h"
+#include "Game/control/control.h"
 #include "Game/control/los.h"
 #include "Game/collision/collide_room.h"
 #include "Game/collision/floordata.h"
@@ -15,6 +16,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/pickup/pickup.h"
 #include "Game/room.h"
 #include "Game/Setup.h"
@@ -612,7 +614,7 @@ bool TestBoundsCollideStatic(ItemInfo* item, const StaticMesh& mesh, int radius)
 	}
 }
 
-bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags)
+bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags, bool hardPush)
 {
 	constexpr auto SOFT_PUSH_LERP_ALPHA = 0.25f;
 
@@ -638,13 +640,25 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		maxZ += coll->Setup.Radius;
 	}
 
+	const bool outsideBounds = hardPush
+		? relDeltaPos.x < minX || relDeltaPos.x > maxX || relDeltaPos.z < minZ || relDeltaPos.z > maxZ
+		: relDeltaPos.x <= minX || relDeltaPos.x >= maxX || relDeltaPos.z <= minZ || relDeltaPos.z >= maxZ;
+
 	// Big enemies.
 	if (abs(deltaPos.x) > BLOCK(4.5f) || abs(deltaPos.z) > BLOCK(4.5f) ||
-		relDeltaPos.x <= minX || relDeltaPos.x >= maxX ||
-		relDeltaPos.z <= minZ || relDeltaPos.z >= maxZ)
+		outsideBounds)
 	{
 		return false;
 	}
+
+    auto* player = item1->IsLara() ? GetLaraInfo(item1) : nullptr;
+    auto* spasmTarget = GetLaraContactSpasmTarget(player, bounds, enableSpasm, hardPush);
+    if (player && player->Context.Vehicle != NO_VALUE)
+    {
+        ApplyLaraPushSpasm(*item0, *item1, spasmTarget, bounds, deltaPos, false);
+
+        return true;
+    }
 
 	int front = maxZ - relDeltaPos.z;
 	int back = relDeltaPos.z - minZ;
@@ -652,7 +666,7 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 	int right = maxX - relDeltaPos.x;
 
 	// Account for collision radius.
-	if (right <= left && right <= front && right <= back)
+	if ((hardPush ? right < left : right <= left) && right <= front && right <= back)
 	{
 		relDeltaPos.x += right;
 	}
@@ -669,9 +683,13 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		relDeltaPos.z -= back;
 	}
 
-	// Lerp to new position.
 	auto newDeltaPos = Vector3i(Vector3::Transform(relDeltaPos.ToVector3(), rotMatrix.Invert()));
-	if (object.intelligent)
+	if (hardPush)
+	{
+		item1->Pose.Position.x = item0->Pose.Position.x + newDeltaPos.x;
+		item1->Pose.Position.z = item0->Pose.Position.z + newDeltaPos.z;
+	}
+	else if (object.intelligent)
 	{
 		// TODO: Improve sphere-dependent pushes.
 		// Current sphere-box push combination is extremely unstable with large creatures such as the TR2 dragon. -- Sezz 2023.11.21
@@ -685,18 +703,6 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 	else if (coll->Setup.EnableObjectPush)
 	{
 		item1->Pose.Position = item0->Pose.Position + newDeltaPos;
-	}
-
-	if (item1->IsLara() && enableSpasm && bounds.GetHeight() > CLICK(1))
-	{
-		auto& player = GetLaraInfo(*item1);
-
-		// TODO: Rewrite player spasm effect.
-		player.HitDirection = NORTH;
-		player.HitFrame = 0;
-		
-		// Dummy hurt call for sound.
-		DoDamage(item1, 0); 
 	}
 
 	coll->Setup.LowerFloorBound = NO_LOWER_BOUND;
@@ -718,6 +724,8 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position.x = coll->Setup.PrevPosition.x;
 		item1->Pose.Position.z = coll->Setup.PrevPosition.z;
 	}
+
+    ApplyLaraPushSpasm(*item0, *item1, spasmTarget, bounds, deltaPos, coll->CollisionType != CollisionType::None);
 
 	// If player is interacting with an item, cancel it.
 	if (item1->IsLara())
@@ -1573,13 +1581,18 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 	bool isPlayer = item->IsLara();
 	bool isHarmless = !isPlayer && (item->Data.is<KayakInfo>() || item->Data.is<UPVInfo>());
+    const bool isLarasVehicle = Lara.Context.Vehicle != NO_VALUE && Lara.Context.Vehicle == item->Index;
+	auto* player = isPlayer ? GetLaraInfo(item) : nullptr;
 
-	if (isPlayer)
+	if (player)
 	{
-		GetLaraInfo(*item).HitDirection = NO_VALUE;
-
 		if (item->HitPoints <= 0)
+		{
+            ClearLaraSpasm(*player);
 			return;
+		}
+
+        PrepareLaraSpasmCollision(*item, *player, coll->Setup);
 	}
 
 	if (Objects[item->ObjectNumber].intelligent)
@@ -1616,13 +1629,17 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 				// Ignore all non-intelligent objects, if player is on a vehicle. This way we avoid
 				// any collision routine calls for any interactable objects, as in original, but fix
 				// the issue with enemies not hurting Lara on a vehicle via hand combat.
-				if (GetLaraInfo(*item).Context.Vehicle != NO_VALUE && !object.intelligent)
+				const bool wasOnVehicle = player->Context.Vehicle != NO_VALUE;
+				if (wasOnVehicle && !object.intelligent)
 					continue;
 
 				// Objects' own collision routines were almost universally written only for
 				// managing collisions with Lara and nothing else. Until all of these routines
 				// are refactored (which won't happen anytime soon), we need this differentiation.
 				object.collision(itemNumber, item, coll);
+
+                if (!wasOnVehicle && player->Context.Vehicle != NO_VALUE)
+                    ConfigureLaraVehicleSpasm(*item, *player, coll->Setup);
 			}
 			else
 			{
@@ -1646,8 +1663,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 
 					if (isHarmless || abs(item->Animation.Velocity.z) < VEHICLE_COLLISION_TERMINAL_VELOCITY)
 					{
-						// If vehicle is harmless or speed is too low, just push enemy.
-						ItemPushItem(&linkItem, item, coll, false, 0);
+                        // Only an unoccupied vehicle yields to the enemy.
+                        if (!isLarasVehicle)
+                            ItemPushItem(&linkItem, item, coll, false, 0);
 						continue;
 					}
 					else
@@ -1655,8 +1673,9 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 						switch (object.damageType)
 						{
 						case DamageMode::None:
-							// Undead enemies push the vehicle.
-							ItemPushItem(&linkItem, item, coll, false, 0);
+                            // Undead enemies can push an unoccupied vehicle.
+                            if (!isLarasVehicle)
+                                ItemPushItem(&linkItem, item, coll, false, 0);
 							break;
 
 						case DamageMode::Any:
@@ -1729,13 +1748,8 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 		}
 	}
 
-	// TODO: Rewrite player spasm effect.
-	if (isPlayer)
-	{
-		auto& player = GetLaraInfo(*item);
-		if (player.HitDirection == -1)
-			player.HitFrame = 0;
-	}
+    if (player)
+        FinishLaraSpasmCollision(*item, *player, coll->Setup);
 }
 
 void AIPickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)
@@ -1770,27 +1784,16 @@ void CreatureCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll
 	if (!HandleItemSphereCollision(*item, *laraItem))
 		return;
 
-	bool doPlayerCollision = laraItem->IsLara();
-	bool waterPlayerCollision = doPlayerCollision && GetLaraInfo(laraItem)->Control.WaterStatus >= WaterStatus::TreadWater;
-
-	if (waterPlayerCollision || coll->Setup.EnableObjectPush)
-	{
-		ItemPushItem(item, laraItem, coll, coll->Setup.EnableSpasm, 0);
-	}
-	else if (doPlayerCollision && coll->Setup.EnableSpasm)
-	{
-		// TODO: Rewrite player spasm effect.
+	const auto* player = laraItem->IsLara() ? GetLaraInfo(laraItem) : nullptr;
+    if (player && IsLaraSwimming(player->Control.WaterStatus))
 		return;
 
-		const auto& bounds = GameBoundingBox(item);
-		if (bounds.GetHeight() > CLICK(1))
-		{
-			auto* lara = GetLaraInfo(laraItem);
+	if (!coll->Setup.EnableObjectPush)
+		return;
 
-			lara->HitDirection = NORTH;
-			lara->HitFrame = 0;
-		}
-	}
+	const bool hardPush = player && player->Control.WaterStatus < WaterStatus::TreadWater &&
+		player->Context.Vehicle == NO_VALUE;
+	ItemPushItem(item, laraItem, coll, coll->Setup.EnableSpasm && item->HitPoints > 0, 0, hardPush);
 }
 
 void TrapCollision(short itemNumber, ItemInfo* playerItem, CollisionInfo* coll)
