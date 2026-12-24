@@ -101,10 +101,6 @@ namespace TEN::Entities::Vehicles
 		SKIDOO_ANIM_LEAP_START = 8,
 		SKIDOO_ANIM_LEAP_END = 9,
 		SKIDOO_ANIM_LEAP_CONTINUE = 10,
-		SKIDOO_ANIM_HIT_LEFT = 11,
-		SKIDOO_ANIM_HIT_RIGHT = 12,
-		SKIDOO_ANIM_HIT_FRONT = 13,
-		SKIDOO_ANIM_HIT_BACK = 14,
 		SKIDOO_ANIM_IDLE = 15,
 		SKIDOO_ANIM_DISMOUNT_RIGHT = 16,
 		SKIDOO_ANIM_UNK = 17, // TODO
@@ -120,12 +116,11 @@ namespace TEN::Entities::Vehicles
 		return (SkidooInfo*)skidooItem->Data;
 	}
 
-    const VehicleSpasmAnimations SKIDOO_SPASM_ANIMATIONS =
+    bool IsSkidooSpasmBlocked(int state)
     {
-        { SKIDOO_STATE_MOUNT_LEFT, SKIDOO_STATE_MOUNT_RIGHT,
-          SKIDOO_STATE_DISMOUNT_LEFT, SKIDOO_STATE_DISMOUNT_RIGHT, NO_VALUE },
-        { SKIDOO_ANIM_HIT_FRONT, SKIDOO_ANIM_HIT_LEFT, SKIDOO_ANIM_HIT_BACK, SKIDOO_ANIM_HIT_RIGHT }
-    };
+        return state == SKIDOO_STATE_MOUNT_LEFT || state == SKIDOO_STATE_MOUNT_RIGHT ||
+            state == SKIDOO_STATE_DISMOUNT_LEFT || state == SKIDOO_STATE_DISMOUNT_RIGHT || state == NO_VALUE;
+    }
 
 	void InitializeSkidoo(short itemNumber)
 	{

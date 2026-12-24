@@ -12,6 +12,7 @@
 #include "Game/Lara/lara_tests.h"
 #include "Game/Lara/lara_two_guns.h"
 #include "Game/Lara/PlayerStateMachine.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Objects/TR2/Vehicles/skidoo.h"
 #include "Objects/TR2/Vehicles/speedboat.h"
@@ -62,7 +63,7 @@ void InitializeLara(bool restore)
 		return;
 
 	memset(&Lara, 0, sizeof(LaraInfo));
-    TEN::Renderer::g_Renderer.ResetLaraSpasmBlend();
+    ResetLaraSpasm(Lara);
 
 	// Initialize or restore skin defaults.
 	if (restore)
@@ -90,11 +91,6 @@ void InitializeLara(bool restore)
 	Lara.Status.Stamina = LARA_STAMINA_MAX;
 
 	Lara.Control.Look.Mode = LookMode::None;
-	Lara.HitDirection = NO_VALUE;
-	Lara.HitFrame = 0;
-	Lara.LastSpasmContactTick = NO_VALUE;
-    Lara.SpasmDamageSource = NO_VALUE;
-    Lara.SpasmDamageTick = NO_VALUE;
 	Lara.Control.Weapon.WeaponItem = NO_VALUE;
 	Lara.Context.WaterSurfaceDist = 100;
 

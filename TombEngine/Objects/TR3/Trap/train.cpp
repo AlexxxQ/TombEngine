@@ -13,6 +13,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Objects/Utils/VehicleHelpers.h"
 #include "Sound/sound.h"
@@ -141,7 +142,7 @@ namespace TEN::Entities::Traps
 		player.ExtraAnim = 1;
 		player.Control.HandStatus = HandStatus::Busy;
 		player.Control.Weapon.GunType = LaraWeaponType::None;
-		player.HitDirection = NO_VALUE;
+		ClearLaraSpasmDirection(player);
 		player.Status.Air = NO_VALUE;
 
 		item.ItemFlags[1] = 160;

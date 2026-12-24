@@ -8,7 +8,12 @@ namespace TEN::Entities::Vehicles
 {
 	KayakInfo* GetKayakInfo(ItemInfo* kayakItem);
 	void InitializeKayak(short itemNumber);
-    extern const VehicleSpasmAnimations KAYAK_SPASM_ANIMATIONS;
+    inline constexpr auto KAYAK_ANIM_HIT_BACK = 10;
+    inline constexpr auto KAYAK_ANIM_HIT_FRONT = 11;
+    inline constexpr auto KAYAK_ANIM_HIT_RIGHT = 12;
+    inline constexpr auto KAYAK_ANIM_HIT_LEFT = 29;
+
+    bool IsKayakSpasmBlocked(int state);
 
 	void KayakPlayerCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoKayakMount(ItemInfo* kayakItem, ItemInfo* laraItem, VehicleMountType mountType);

@@ -33,6 +33,7 @@
 #include "Game/Lara/lara_swim.h"
 #include "Game/Lara/lara_tests.h"
 #include "Game/Lara/PlayerStateMachine.h"
+#include "Game/Lara/spasm.h"
 #include "Game/misc.h"
 #include "Game/savegame.h"
 #include "Objects/Generic/Doors/generic_doors.h"
@@ -433,7 +434,7 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-	coll->Setup.EnableSpasm = g_GameFlow->GetSettings()->Animations.SpasmEffect;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 	coll->Setup.PrevAnimObjectID = item->Animation.AnimObjectID;
@@ -464,12 +465,7 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 		return;
 	}
 
-    if (player.HitDirection != NO_VALUE && (IsClicked(In::Forward) || IsClicked(In::Back)))
-    {
-        player.HitDirection = NO_VALUE;
-        player.HitFrame = 0;
-        coll->Setup.EnableSpasm = false;
-    }
+    CancelLaraSpasmOnMove(player, coll->Setup);
 
 	HandlePlayerExtraAnim(*item);
 	HandlePlayerBehaviorState(*item, *coll, PlayerBehaviorStateRoutineType::Control);
@@ -497,7 +493,6 @@ void LaraAboveWater(ItemInfo* item, CollisionInfo* coll)
 void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 {
 	auto& player = GetLaraInfo(*item);
-    const auto& animations = g_GameFlow->GetSettings()->Animations;
 
 	player.Control.IsLow = false;
 	Camera.targetElevation = -ANGLE(22.0f);
@@ -516,7 +511,7 @@ void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-    coll->Setup.EnableSpasm = animations.SpasmEffect && animations.WaterSpasmEffect;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 
@@ -572,7 +567,6 @@ void LaraWaterSurface(ItemInfo* item, CollisionInfo* coll)
 void LaraUnderwater(ItemInfo* item, CollisionInfo* coll)
 {
 	auto& player = GetLaraInfo(*item);
-    const auto& animations = g_GameFlow->GetSettings()->Animations;
 
 	player.Control.IsLow = false;
 
@@ -590,8 +584,7 @@ void LaraUnderwater(ItemInfo* item, CollisionInfo* coll)
 	coll->Setup.BlockDeathFloorDown = false;
 	coll->Setup.BlockMonkeySwingEdge = false;
 	coll->Setup.EnableObjectPush = true;
-    coll->Setup.EnableSpasm = player.Control.WaterStatus == WaterStatus::Underwater &&
-        animations.SpasmEffect && animations.WaterSpasmEffect;
+    coll->Setup.EnableSpasm = IsLaraSpasmEnabled(player.Control.WaterStatus);
 	coll->Setup.ForceSolidStatics = false;
 	coll->Setup.PrevPosition = item->Pose.Position;
 

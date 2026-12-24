@@ -384,12 +384,18 @@ namespace TEN::Renderer
 		void BuildHierarchy(RendererObject* obj);
 		void BuildHierarchyRecursive(RendererObject* obj, RendererBone* node, RendererBone* parentNode);
 		void UpdateAnimation(RendererItem* rendererItem, RendererObject& rendererObject, const FrameData& frame, int mask, bool useObjectWorldRotation = false, const MoveableAnimBlendData* blend = nullptr, const RootMotionData* rootMotionOffset = nullptr);
+        static void SetLaraExtraRotations(RendererObject& object);
         void UpdateLaraBodyPose(RendererItem& item, RendererObject& object, const ItemInfo& nativeItem,
-            const RootMotionData& rootMotionCounteract, const FrameData* hitFrame, float waterSpasmWeight = 0.0f);
+            const RootMotionData& rootMotionCounteract, const FrameData* poseOverride);
+        void UpdateLaraPoseWithSpasm(RendererItem& item, RendererObject& object, const ItemInfo& nativeItem,
+            const RootMotionData& rootMotionCounteract, bool force, bool updateSpasmBlend);
+        static void ApplyLaraWaterSpasmRotations(RendererObject& object, const ItemInfo& item, const FrameData& hitFrame, float weight);
         void UpdateLaraSpasmBlend(const RendererItem& item, bool isSpasmActive);
-        void ApplyLaraSpasmBlend(RendererItem& item);
-        void BlendLaraSpasmPose(RendererItem& item, const Matrix* from, const Quaternion* fromOrientations, float alpha);
-        bool BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha);
+        void ApplyLaraSpasmBlend(RendererItem& item, unsigned int jointMask);
+        void BlendLaraSpasmPose(RendererItem& item, const Matrix* from, const Quaternion* fromOrientations,
+            float alpha, unsigned int jointMask = UINT_MAX);
+        bool BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha, unsigned int jointMask = UINT_MAX);
+        int InterpolateLaraSpasmJoints(const ItemInfo& item, RendererItem& rendererItem, float alpha);
 		bool CheckPortal(short parentRoomNumber, RendererDoor* door, Vector4 viewPort, Vector4* clipPort, RenderView& renderView);
 		void GetVisibleRooms(short from, short to, Vector4 viewPort, bool water, int count, bool onlyRooms, RenderView& renderView);
 		void CollectMirrors(RenderView& renderView);

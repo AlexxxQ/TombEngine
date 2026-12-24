@@ -1,5 +1,6 @@
 #pragma once
 #include "Game/Lara/PlayerContext.h"
+#include "Game/Lara/spasm.h"
 #include "Math/Math.h"
 #include "Objects/game_object_ids.h"
 #include "Objects/objectslist.h"
@@ -1373,12 +1374,7 @@ struct LaraInfo
 	std::array<ItemInfo*, TARGET_COUNT_MAX> TargetList	= {};
 	std::array<ItemInfo*, TARGET_COUNT_MAX> LastTargets = {};
 
-	// Spasm (hit) effect data.
-	int HitFrame	 = 0; // Frame index.
-	int HitDirection = 0; // Cardinal direction.
-	int LastSpasmContactTick = NO_VALUE;
-    int SpasmDamageSource = NO_VALUE;
-    int SpasmDamageTick = NO_VALUE;
+    LaraSpasmState Spasm;
 
 	// Item number? Only ever set to NO_VALUE or 1. Probably anim object ID. Might not be needed since AnimObjectID is kept in item.Animation.
 	int ExtraAnim = 0;

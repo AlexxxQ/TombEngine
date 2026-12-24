@@ -10,6 +10,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Renderer/Renderer.h"
 #include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
@@ -86,7 +87,7 @@ namespace TEN::Effects::Hair
 		else
 		{
 			// Get water height.
-			auto pos = item.Pose.Position + Vector3i(GetWaterProbeOffset(item));
+			auto pos = item.Pose.Position + Vector3i(GetLaraSpasmBoundsCenter(item));
 			int roomNumber = item.RoomNumber;
 			int waterHeight = GetPointCollision(pos, roomNumber).GetWaterTopHeight();
 
@@ -160,20 +161,6 @@ namespace TEN::Effects::Hair
 		return g_GameFlow->GetSettings()->Hair[GetHairTypeIndex(hairUnitID, isYoung)].Offset;
 	}
 
-	Vector3 HairUnit::GetWaterProbeOffset(const ItemInfo& item)
-	{
-        const auto& player = GetLaraInfo(item);
-        const auto* hitFrame = IsLaraSwimming(player.Control.WaterStatus) ? nullptr : GetLaraSpasmFrame(item);
-        if (!hitFrame)
-            return GetFrame(item).BoundingBox.GetCenter();
-
-        const float strength = GetLaraSpasmStrength(player);
-        if (strength >= 1.0f)
-            return hitFrame->BoundingBox.GetCenter();
-
-        return Vector3::Lerp(GetFrame(item).BoundingBox.GetCenter(), hitFrame->BoundingBox.GetCenter(), strength);
-	}
-	
 	Quaternion HairUnit::GetSegmentOrientation(const Vector3& origin, const Vector3& target, const Quaternion& baseOrient)
 	{
 		// Calculate absolute orientation.

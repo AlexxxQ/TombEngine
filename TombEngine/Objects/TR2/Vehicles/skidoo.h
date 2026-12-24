@@ -7,7 +7,12 @@ namespace TEN::Entities::Vehicles
 {
 	SkidooInfo* GetSkidooInfo(ItemInfo* skidooItem);
 	void InitializeSkidoo(short itemNumber);
-    extern const VehicleSpasmAnimations SKIDOO_SPASM_ANIMATIONS;
+    inline constexpr auto SKIDOO_ANIM_HIT_LEFT = 11;
+    inline constexpr auto SKIDOO_ANIM_HIT_RIGHT = 12;
+    inline constexpr auto SKIDOO_ANIM_HIT_FRONT = 13;
+    inline constexpr auto SKIDOO_ANIM_HIT_BACK = 14;
+
+    bool IsSkidooSpasmBlocked(int state);
 
 	void SkidooPlayerCollision(short skidooItemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoSkidooMount(ItemInfo* skidooItem, ItemInfo* laraItem, VehicleMountType mountType);

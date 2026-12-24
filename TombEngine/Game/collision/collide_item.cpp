@@ -16,6 +16,7 @@
 #include "Game/items.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/pickup/pickup.h"
 #include "Game/room.h"
 #include "Game/Setup.h"
@@ -32,7 +33,6 @@ using namespace TEN::Math;
 
 constexpr auto ANIMATED_ALIGNMENT_FRAME_COUNT_THRESHOLD = 6;
 constexpr auto COLLIDABLE_BOUNDS_THRESHOLD = 4;
-constexpr auto SPASM_CONTACT_GRACE_TICKS = 2;
 
 // Globals
 
@@ -614,72 +614,6 @@ bool TestBoundsCollideStatic(ItemInfo* item, const StaticMesh& mesh, int radius)
 	}
 }
 
-static void ApplyLaraContactSpasm(const ItemInfo& source, ItemInfo& item, LaraInfo& player,
-    const GameBoundingBox& bounds, const Vector3i& deltaPos, bool pushBlocked)
-{
-    const bool tookDamageFromContact = player.SpasmDamageSource == source.Index &&
-        (player.SpasmDamageTick == GlobalCounter || player.SpasmDamageTick == GlobalCounter - 1);
-    if (pushBlocked && !tookDamageFromContact)
-        return;
-
-    player.LastSpasmContactTick = GlobalCounter;
-    if (tookDamageFromContact)
-    {
-        player.SpasmDamageSource = NO_VALUE;
-        player.HitFrame = 0;
-    }
-
-    // Keep the first direction until the contact reaction expires.
-    if (player.HitDirection == NO_VALUE)
-    {
-        const int cx = (bounds.X1 + bounds.X2) / 2;
-        const int cz = (bounds.Z1 + bounds.Z2) / 2;
-        const float sinY = phd_sin(source.Pose.Orientation.y);
-        const float cosY = phd_cos(source.Pose.Orientation.y);
-        const int dx = deltaPos.x - (int)(cosY * cx + sinY * cz);
-        const int dz = deltaPos.z - (int)(cosY * cz - sinY * cx);
-        player.HitDirection = GetQuadrant((short)(item.Pose.Orientation.y + ANGLE(180.0f) - phd_atan(dz, dx)));
-    }
-
-    if (player.HitFrame == 0 && !tookDamageFromContact)
-        DoDamage(&item, 0);
-
-    player.HitFrame = std::min(player.HitFrame + 1, 34);
-}
-
-static void UpdateLaraWaterSpasm(ItemInfo& item, LaraInfo& player)
-{
-    if (player.LastSpasmContactTick == GlobalCounter)
-        return;
-
-    if (player.SpasmDamageSource != NO_VALUE &&
-        (player.SpasmDamageTick == GlobalCounter || player.SpasmDamageTick == GlobalCounter - 1))
-    {
-        const auto& source = g_Level.Items[player.SpasmDamageSource];
-        ApplyLaraContactSpasm(source, item, player, GameBoundingBox(&source), item.Pose.Position - source.Pose.Position, true);
-        return;
-    }
-
-    if (player.HitDirection == NO_VALUE)
-        return;
-
-    const auto animation = GetLaraSpasmAnimation(item);
-    if (animation.Number != NO_VALUE)
-    {
-        const auto& anim = GetAnimData(animation.ObjectID, animation.Number);
-        const int lastFrame = std::min(anim.EndFrameNumber, (int)anim.Frames.size() - 1);
-        if (player.HitFrame < lastFrame)
-        {
-            player.HitFrame++;
-            player.LastSpasmContactTick = GlobalCounter;
-            return;
-        }
-    }
-
-    player.HitDirection = NO_VALUE;
-    player.HitFrame = 0;
-}
-
 bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool enableSpasm, char bigPushFlags, bool hardPush)
 {
 	constexpr auto SOFT_PUSH_LERP_ALPHA = 0.25f;
@@ -718,12 +652,10 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 	}
 
     auto* player = item1->IsLara() ? GetLaraInfo(item1) : nullptr;
-    const bool shouldApplySpasm = player && enableSpasm && (hardPush || bounds.GetHeight() > CLICK(1)) &&
-        player->LastSpasmContactTick != GlobalCounter;
+    auto* spasmTarget = GetLaraContactSpasmTarget(player, bounds, enableSpasm, hardPush);
     if (player && player->Context.Vehicle != NO_VALUE)
     {
-        if (shouldApplySpasm)
-            ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos, false);
+        ApplyLaraPushSpasm(*item0, *item1, spasmTarget, bounds, deltaPos, false);
 
         return true;
     }
@@ -793,9 +725,7 @@ bool ItemPushItem(ItemInfo* item0, ItemInfo* item1, CollisionInfo* coll, bool en
 		item1->Pose.Position.z = coll->Setup.PrevPosition.z;
 	}
 
-    const bool pushBlocked = object.intelligent && coll->CollisionType != CollisionType::None;
-    if (shouldApplySpasm)
-        ApplyLaraContactSpasm(*item0, *item1, *player, bounds, deltaPos, pushBlocked);
+    ApplyLaraPushSpasm(*item0, *item1, spasmTarget, bounds, deltaPos, coll->CollisionType != CollisionType::None);
 
 	// If player is interacting with an item, cancel it.
 	if (item1->IsLara())
@@ -1658,20 +1588,11 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 	{
 		if (item->HitPoints <= 0)
 		{
-            player->HitDirection = NO_VALUE;
-			player->HitFrame = 0;
+            ClearLaraSpasm(*player);
 			return;
 		}
 
-        if (player->Context.Vehicle != NO_VALUE && GetLaraSpasmAnimation(*item).Number == NO_VALUE)
-            coll->Setup.DisableObjectPushAndSpasm();
-
-		if (player->LastSpasmContactTick == NO_VALUE ||
-			GlobalCounter - player->LastSpasmContactTick > SPASM_CONTACT_GRACE_TICKS + 1)
-        {
-            player->HitDirection = NO_VALUE;
-            player->HitFrame = 0;
-        }
+        PrepareLaraSpasmCollision(*item, *player, coll->Setup);
 	}
 
 	if (Objects[item->ObjectNumber].intelligent)
@@ -1717,9 +1638,8 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 				// are refactored (which won't happen anytime soon), we need this differentiation.
 				object.collision(itemNumber, item, coll);
 
-                if (!wasOnVehicle && player->Context.Vehicle != NO_VALUE &&
-                    GetLaraSpasmAnimation(*item).Number == NO_VALUE)
-                    coll->Setup.DisableObjectPushAndSpasm();
+                if (!wasOnVehicle && player->Context.Vehicle != NO_VALUE)
+                    ConfigureLaraVehicleSpasm(*item, *player, coll->Setup);
 			}
 			else
 			{
@@ -1829,19 +1749,7 @@ void DoObjectCollision(ItemInfo* item, CollisionInfo* coll)
 	}
 
     if (player)
-    {
-        if (coll->Setup.EnableSpasm && IsLaraSwimming(player->Control.WaterStatus))
-            UpdateLaraWaterSpasm(*item, *player);
-
-        const int ticksSinceContact = GlobalCounter - player->LastSpasmContactTick;
-        const bool keepReaction = player->LastSpasmContactTick != NO_VALUE &&
-            (ticksSinceContact == 0 || (coll->Setup.EnableSpasm && ticksSinceContact <= SPASM_CONTACT_GRACE_TICKS));
-        if (!keepReaction || player->HitDirection == NO_VALUE)
-        {
-            player->HitDirection = NO_VALUE;
-            player->HitFrame = 0;
-        }
-    }
+        FinishLaraSpasmCollision(*item, *player, coll->Setup);
 }
 
 void AIPickupCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll)

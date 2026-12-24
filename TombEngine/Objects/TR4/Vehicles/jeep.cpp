@@ -14,6 +14,7 @@
 #include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_flare.h"
 #include "Game/Lara/lara_one_gun.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Math/Math.h"
 #include "Objects/TR4/Vehicles/jeep_info.h"
@@ -206,7 +207,7 @@ namespace TEN::Entities::Vehicles
 		laraItem->Pose.Position = jeepItem->Pose.Position;
 		laraItem->Pose.Orientation.y = jeepItem->Pose.Orientation.y;
 		lara->Control.HandStatus = HandStatus::Busy;
-		lara->HitDirection = -1;
+		ClearLaraSpasmDirection(*lara);
 		jeepItem->HitPoints = 1;
 		jeepItem->Flags |= TRIGGERED;
 		jeep->Revs = 0;

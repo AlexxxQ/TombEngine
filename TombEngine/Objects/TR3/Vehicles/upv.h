@@ -19,6 +19,7 @@ namespace TEN::Entities::Vehicles
 
 	void UPVPlayerCollision(short itemNumber, ItemInfo* laraItem, CollisionInfo* coll);
 	void DoUPVMount(ItemInfo* UPVItem, ItemInfo* laraItem, VehicleMountType mountType);
+    bool IsUPVRidingState(int state);
 
 	void UPVEffects(short itemNumber);
 	bool UPVControl(ItemInfo* laraItem, CollisionInfo* coll);

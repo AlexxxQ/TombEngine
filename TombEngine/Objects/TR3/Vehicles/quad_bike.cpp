@@ -14,6 +14,7 @@
 #include "Game/Lara/lara_flare.h"
 #include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_one_gun.h"
+#include "Game/Lara/spasm.h"
 #include "Game/misc.h"
 #include "Game/Setup.h"
 #include "Math/Math.h"
@@ -132,10 +133,6 @@ namespace TEN::Entities::Vehicles
 		QBIKE_ANIM_LEAP_END = 8,
 		QBIKE_ANIM_MOUNT_RIGHT = 9,
 		QBIKE_ANIM_DISMOUNT_RIGHT = 10,
-		QBIKE_ANIM_HIT_FRONT = 11,
-		QBIKE_ANIM_HIT_BACK = 12,
-		QBIKE_ANIM_HIT_RIGHT = 13,
-		QBIKE_ANIM_HIT_LEFT = 14,
 		QBIKE_ANIM_UNK_2 = 15,
 		QBIKE_ANIM_UNK_3 = 16,
 		QBIKE_ANIM_UNK_4 = 17,
@@ -173,12 +170,11 @@ namespace TEN::Entities::Vehicles
 		return (QuadBikeInfo*)quadBikeItem->Data;
 	}
 
-    const VehicleSpasmAnimations QUAD_BIKE_SPASM_ANIMATIONS =
+    bool IsQuadBikeSpasmBlocked(int state)
     {
-        { QBIKE_STATE_MOUNT_LEFT, QBIKE_STATE_MOUNT_RIGHT,
-          QBIKE_STATE_DISMOUNT_LEFT, QBIKE_STATE_DISMOUNT_RIGHT, NO_VALUE },
-        { QBIKE_ANIM_HIT_FRONT, QBIKE_ANIM_HIT_LEFT, QBIKE_ANIM_HIT_BACK, QBIKE_ANIM_HIT_RIGHT }
-    };
+        return state == QBIKE_STATE_MOUNT_LEFT || state == QBIKE_STATE_MOUNT_RIGHT ||
+            state == QBIKE_STATE_DISMOUNT_LEFT || state == QBIKE_STATE_DISMOUNT_RIGHT || state == NO_VALUE;
+    }
 
 	void InitializeQuadBike(short itemNumber)
 	{
@@ -233,7 +229,7 @@ namespace TEN::Entities::Vehicles
 		laraItem->Pose.Position = quadBikeItem->Pose.Position;
 		laraItem->Pose.Orientation = EulerAngles(0, quadBikeItem->Pose.Orientation.y, 0);
 		lara->Control.HandStatus = HandStatus::Busy;
-		lara->HitDirection = -1;
+		ClearLaraSpasmDirection(*lara);
 		quadBikeItem->HitPoints = 1;
 		quadBike->Revs = 0;
 

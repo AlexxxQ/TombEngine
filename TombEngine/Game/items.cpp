@@ -12,6 +12,7 @@
 #include "Game/effects/tomb4fx.h"
 #include "Game/Lara/lara.h"
 #include "Game/Lara/lara_helpers.h"
+#include "Game/Lara/spasm.h"
 #include "Game/pickup/pickup.h"
 #include "Game/savegame.h"
 #include "Game/Setup.h"
@@ -728,8 +729,6 @@ int FindItem(ItemInfo* item)
 	return NO_VALUE;
 }
 
-static int CurrentCreatureControlItem = NO_VALUE;
-
 void UpdateAllItems()
 {
 	InItemControlLoop = true;
@@ -756,10 +755,9 @@ void UpdateAllItems()
 
 			if (Objects[item.ObjectNumber].control)
             {
-                const int previousCreature = CurrentCreatureControlItem;
-                CurrentCreatureControlItem = Objects[item.ObjectNumber].intelligent ? item.Index : NO_VALUE;
+                const int previousSource = SetLaraSpasmDamageSource(item);
                 Objects[item.ObjectNumber].control(item.Index);
-                CurrentCreatureControlItem = previousCreature;
+                RestoreLaraSpasmDamageSource(previousSource);
             }
 
 			if (!item.Callbacks[(int)EntityCallbackPoint::PostLoop].empty())
@@ -838,12 +836,7 @@ void DoDamage(ItemInfo* item, int damage, bool silent)
 			}
 
 			int damageDelta = std::max(0, oldHitPoints - item->HitPoints);
-            if (damageDelta > 0 && CurrentCreatureControlItem != NO_VALUE)
-            {
-                auto& player = GetLaraInfo(*item);
-                player.SpasmDamageSource = CurrentCreatureControlItem;
-                player.SpasmDamageTick = GlobalCounter;
-            }
+            RecordLaraSpasmDamage(*item, damageDelta);
 
 			SaveGame::Statistics.Game.DamageTaken += damageDelta;
 			SaveGame::Statistics.Level.DamageTaken += damageDelta;

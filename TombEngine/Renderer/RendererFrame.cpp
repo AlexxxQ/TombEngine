@@ -530,10 +530,7 @@ namespace TEN::Renderer
 			newItem.InterpolatedScale = Matrix::Lerp(newItem.InterpolatedScale, newItem.Scale, interpFactor);
 			newItem.InterpolatedWorld = Matrix::Lerp(newItem.PrevWorld, newItem.World, interpFactor);
 			
-            const bool jointsInterpolated = item.IsLara() && _laraSpasmBlend.InterpolateJoints &&
-                BlendLaraSpasmPose(newItem.PrevAnimationTransforms, newItem.AnimationTransforms,
-                    newItem.InterpolatedAnimationTransforms, interpFactor);
-            for (int j = jointsInterpolated ? NUM_LARA_MESHES : 0; j < BONE_COUNT_MAX; j++)
+            for (int j = InterpolateLaraSpasmJoints(item, newItem, interpFactor); j < BONE_COUNT_MAX; j++)
                 newItem.InterpolatedAnimationTransforms[j] = Matrix::Lerp(newItem.PrevAnimationTransforms[j], newItem.AnimationTransforms[j], interpFactor);
 
 			// NOTE: now at least positions and animations are updated,

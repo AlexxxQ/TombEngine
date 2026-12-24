@@ -22,7 +22,7 @@
 #include "Game/Lara/lara_surface.h"
 #include "Game/Lara/lara_swim.h"
 #include "Game/Lara/lara_tests.h"
-#include "Scripting/Include/Flow/ScriptInterfaceFlowHandler.h"
+#include "Game/Lara/spasm.h"
 #include "Specific/trutils.h"
 
 using namespace TEN::Utils;
@@ -263,9 +263,7 @@ namespace TEN::Entities::Player
 			if (controlRoutine == nullptr)
 				break;
 
-            if (coll.Setup.EnableSpasm && Contains(CRAWL_STATES, item.Animation.ActiveState))
-                coll.Setup.EnableSpasm = g_GameFlow->GetSettings()->Animations.CrawlSpasmEffect;
-
+            ConfigureLaraCrawlSpasm(item, coll.Setup);
 			controlRoutine(&item, &coll);
 			return;
 

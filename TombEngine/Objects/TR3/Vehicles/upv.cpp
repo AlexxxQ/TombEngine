@@ -142,6 +142,11 @@ namespace TEN::Entities::Vehicles
 		UPV_ANIM_MOUNT_UNDERWATER = 13,
 	};
 
+    bool IsUPVRidingState(int state)
+    {
+        return state == UPV_STATE_IDLE || state == UPV_STATE_MOVE || state == UPV_STATE_COLLIDE;
+    }
+
 	enum UPVJoint
 	{
 		UPV_JOINT_LEFT_RUDDER  = 1,

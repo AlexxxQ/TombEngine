@@ -17,6 +17,7 @@
 #include "Game/Lara/lara_helpers.h"
 #include "Game/Lara/lara_flare.h"
 #include "Game/Lara/lara_one_gun.h"
+#include "Game/Lara/spasm.h"
 #include "Game/Setup.h"
 #include "Math/Random.h"
 #include "Objects/Utils/VehicleHelpers.h"
@@ -118,10 +119,6 @@ namespace TEN::Entities::Vehicles
 		MOTORBIKE_ANIM_FALL_LAND = 8,
 		MOTORBIKE_ANIM_MOUNT = 9,
 		MOTORBIKE_ANIM_EXIT = 10,
-		MOTORBIKE_ANIM_FRONT_HIT = 11,
-		MOTORBIKE_ANIM_BACK_HIT = 12,
-		MOTORBIKE_ANIM_LEFT_HIT = 13,
-		MOTORBIKE_ANIM_RIGHT_HIT = 14,
 		MOTORBIKE_ANIM_REV = 15, //unused? it looks like she's revving the engine but I've never seen it before
 		MOTORBIKE_ANIM_SLOWDOWN = 16,
 		MOTORBIKE_ANIM_UNUSED = 17,
@@ -151,11 +148,11 @@ namespace TEN::Entities::Vehicles
 		return (MotorbikeInfo*)motorbikeItem->Data;
 	}
 
-    const VehicleSpasmAnimations MOTORBIKE_SPASM_ANIMATIONS =
+    bool IsMotorbikeSpasmBlocked(int state)
     {
-        { MOTORBIKE_STATE_MOUNT, MOTORBIKE_STATE_DISMOUNT, NO_VALUE, NO_VALUE, NO_VALUE },
-        { MOTORBIKE_ANIM_FRONT_HIT, MOTORBIKE_ANIM_LEFT_HIT, MOTORBIKE_ANIM_BACK_HIT, MOTORBIKE_ANIM_RIGHT_HIT }
-    };
+        return state == MOTORBIKE_STATE_MOUNT || state == MOTORBIKE_STATE_DISMOUNT ||
+            state == NO_VALUE;
+    }
 
 	void InitializeMotorbike(short itemNumber)
 	{
@@ -209,7 +206,7 @@ namespace TEN::Entities::Vehicles
 		laraItem->Pose.Position = motorbikeItem->Pose.Position;
 		laraItem->Pose.Orientation.y = motorbikeItem->Pose.Orientation.y;
 		lara->Control.HandStatus = HandStatus::Free;
-		lara->HitDirection = -1;
+		ClearLaraSpasmDirection(*lara);
 		motorbikeItem->Collidable = true;
 		motorbikeItem->HitPoints = 1;
 		motorbike->Revs = 0;
@@ -1195,7 +1192,7 @@ namespace TEN::Entities::Vehicles
 		SetAnimationFromSlot(*laraItem, ID_MOTORBIKE_LARA_ANIMS, MOTORBIKE_ANIM_IDLE);
 		laraItem->Animation.IsAirborne = false;
 		lara->Control.HandStatus = HandStatus::Busy;
-		lara->HitDirection = -1;
+		ClearLaraSpasmDirection(*lara);
 
 		// Sync vehicle with player animation.
 		SyncItemAnimation(*motorbikeItem, *laraItem);

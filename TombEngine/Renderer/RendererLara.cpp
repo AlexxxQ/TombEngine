@@ -106,132 +106,7 @@ static int GetNormalizedArmAnimFrame(GAME_OBJECT_ID animObjectID, int frameNumbe
 	return 0;
 }
 
-void Renderer::ResetLaraSpasmBlend()
-{
-    _laraSpasmBlend.LastHitTick = NO_VALUE;
-    _laraSpasmBlend.Blend.FrameCount = 0;
-    _laraSpasmBlend.InterpolateJoints = false;
-}
-
-void Renderer::UpdateLaraSpasmBlend(const RendererItem& item, bool isSpasmActive)
-{
-    auto& spasm = _laraSpasmBlend;
-    auto& blend = spasm.Blend;
-    spasm.InterpolateJoints = isSpasmActive || spasm.LastHitTick != NO_VALUE;
-    if (isSpasmActive)
-    {
-        std::copy_n(item.AnimationTransforms, NUM_LARA_MESHES, spasm.HitTransforms.begin());
-        std::copy_n(item.BoneOrientations, NUM_LARA_MESHES, blend.BoneOrientations.begin());
-        spasm.LastHitTick = GlobalCounter;
-        blend.FrameCount = 0;
-        return;
-    }
-
-    if (spasm.LastHitTick == NO_VALUE)
-        return;
-
-    if (!blend.IsEnabled())
-    {
-        blend.FrameCount = GetInternalBlendDuration();
-        blend.Curve = BezierCurve2::EaseOut;
-    }
-
-    blend.FrameNumber = GlobalCounter - spasm.LastHitTick;
-    if (blend.FrameNumber < 0 || blend.FrameNumber >= blend.FrameCount)
-    {
-        // Keep joint interpolation for the final step back to the normal pose.
-        blend.FrameCount = 0;
-        spasm.LastHitTick = NO_VALUE;
-    }
-}
-
-bool Renderer::BlendLaraSpasmPose(const Matrix* from, const Matrix* to, Matrix* result, float alpha)
-{
-    const auto& object = _moveableObjects[ID_LARA];
-    if (!object || object->LinearizedBones.size() < NUM_LARA_MESHES)
-        return false;
-
-    if (alpha <= 0.0f || alpha >= 1.0f)
-    {
-        const auto* source = alpha <= 0.0f ? from : to;
-        if (source != result)
-            std::copy_n(source, NUM_LARA_MESHES, result);
-        return true;
-    }
-
-    std::array<Matrix, NUM_LARA_MESHES> blendedPose;
-    for (int i = 0; i < NUM_LARA_MESHES; i++)
-    {
-        const auto* parent = object->LinearizedBones[i]->Parent;
-        auto fromLocal = from[i];
-        auto toLocal = to[i];
-        if (parent)
-        {
-            const int index = parent->Index;
-            if (from[index].Determinant() == 0.0f || to[index].Determinant() == 0.0f)
-                return false;
-
-            fromLocal *= from[index].Invert();
-            toLocal *= to[index].Invert();
-        }
-
-        Vector3 fromScale, toScale, fromPosition, toPosition;
-        Quaternion fromRotation, toRotation;
-        if (!fromLocal.Decompose(fromScale, fromRotation, fromPosition) ||
-            !toLocal.Decompose(toScale, toRotation, toPosition))
-            return false;
-
-        const auto localTransform = Matrix::CreateScale(Vector3::Lerp(fromScale, toScale, alpha)) *
-            Matrix::CreateFromQuaternion(Quaternion::Slerp(fromRotation, toRotation, alpha)) *
-            Matrix::CreateTranslation(Vector3::Lerp(fromPosition, toPosition, alpha));
-        blendedPose[i] = parent ? localTransform * blendedPose[parent->Index] : localTransform;
-    }
-
-    std::copy(blendedPose.begin(), blendedPose.end(), result);
-    return true;
-}
-
-void Renderer::ApplyLaraSpasmBlend(RendererItem& item)
-{
-    const auto& spasm = _laraSpasmBlend;
-    if (!spasm.Blend.IsEnabled())
-        return;
-
-    BlendLaraSpasmPose(item, spasm.HitTransforms.data(), spasm.Blend.BoneOrientations.data(), spasm.Blend.GetAlpha());
-}
-
-void Renderer::BlendLaraSpasmPose(RendererItem& item, const Matrix* from, const Quaternion* fromOrientations, float alpha)
-{
-    auto& transforms = item.AnimationTransforms;
-    const bool blended = BlendLaraSpasmPose(from, transforms, transforms, alpha);
-    for (int i = 0; i < NUM_LARA_MESHES; i++)
-    {
-        if (!blended)
-            transforms[i] = Matrix::Lerp(from[i], transforms[i], alpha);
-        item.BoneOrientations[i] = Quaternion::Slerp(fromOrientations[i], item.BoneOrientations[i], alpha);
-    }
-}
-
-static void ApplyLaraWaterSpasmRotations(RendererObject& object, const FrameData& hitFrame, float weight)
-{
-    const auto& neutralFrame = GetFrame(ID_LARA, LA_STAND_IDLE);
-    const auto boneCount = object.LinearizedBones.size();
-    if (neutralFrame.BoneOrientations.size() < boneCount || hitFrame.BoneOrientations.size() < boneCount)
-        return;
-
-    // Apply the hit's local rotation relative to standing idle to the active swim pose.
-    for (auto* bone : object.LinearizedBones)
-    {
-        const int joint = bone->Index;
-        const auto neutral = Matrix::CreateFromQuaternion(neutralFrame.BoneOrientations[joint]);
-        const auto hit = Matrix::CreateFromQuaternion(hitFrame.BoneOrientations[joint]);
-        const auto delta = Quaternion::CreateFromRotationMatrix(hit * neutral.Transpose());
-        bone->ExtraRotation *= Quaternion::Slerp(Quaternion::Identity, delta, weight);
-    }
-}
-
-void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObject, const ItemInfo& nativeItem,
-    const RootMotionData& rootMotionCounteract, const FrameData* hitFrame, float waterSpasmWeight)
+void Renderer::SetLaraExtraRotations(RendererObject& playerObject)
 {
 	// Clear extra rotations.
 	for (auto* bonePtr : playerObject.LinearizedBones)
@@ -240,15 +115,15 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
 	// Update extra head and torso rotations.
 	playerObject.LinearizedBones[LM_TORSO]->ExtraRotation = Lara.ExtraTorsoRot.ToQuaternion();
 	playerObject.LinearizedBones[LM_HEAD]->ExtraRotation = Lara.ExtraHeadRot.ToQuaternion();
+}
 
+void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObject, const ItemInfo& nativeItem,
+    const RootMotionData& rootMotionCounteract, const FrameData* poseOverride)
+{
 	// First calculate matrices for legs, hips, head, and torso.
 	int mask = MESH_BITS(LM_HIPS) | MESH_BITS(LM_LTHIGH) | MESH_BITS(LM_LSHIN) | MESH_BITS(LM_LFOOT) | MESH_BITS(LM_RTHIGH) |
 			   MESH_BITS(LM_RSHIN) | MESH_BITS(LM_RFOOT) | MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 	
-    const bool useFullHitPose = hitFrame && waterSpasmWeight == 0.0f;
-    if (hitFrame && waterSpasmWeight > 0.0f)
-        ApplyLaraWaterSpasmRotations(playerObject, *hitFrame, waterSpasmWeight);
-
 	auto gunType = Lara.Control.Weapon.GunType;
 	auto handStatus = Lara.Control.HandStatus;
 
@@ -261,9 +136,9 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
 
     const bool useBodyArms = (gunType != LaraWeaponType::Flare && (handStatus == HandStatus::Free || handStatus == HandStatus::Busy)) ||
         (gunType == LaraWeaponType::Flare && !Lara.Flare.ControlLeft);
-    const bool useHitBodyFrame = useFullHitPose && !useBodyArms;
-    const auto& frame = useHitBodyFrame ? *hitFrame : GetFrame(nativeItem);
-    const auto* bodyBlend = !useHitBodyFrame && nativeItem.Animation.Blend.IsEnabled()
+    const bool overrideBodyFrame = poseOverride && !useBodyArms;
+    const auto& frame = overrideBodyFrame ? *poseOverride : GetFrame(nativeItem);
+    const auto* bodyBlend = !overrideBodyFrame && nativeItem.Animation.Blend.IsEnabled()
         ? &nativeItem.Animation.Blend : nullptr;
     UpdateAnimation(&rItem, playerObject, frame, mask, false, bodyBlend, &rootMotionCounteract);
 
@@ -274,9 +149,8 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
             MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
         UpdateAnimation(&rItem, playerObject, frame, mask, false, bodyBlend);
 
-        // Preserve the full-pose override when neither arm uses a separate animation.
-        if (useFullHitPose)
-            UpdateAnimation(&rItem, playerObject, *hitFrame, UINT_MAX);
+        if (poseOverride)
+            UpdateAnimation(&rItem, playerObject, *poseOverride, ALL_JOINT_BITS);
 	}
 	else
 	{
@@ -310,7 +184,7 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
 			// Left arm.
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
-            if (!useFullHitPose && ShouldAnimateUpperBody(gunType))
+            if (!poseOverride && ShouldAnimateUpperBody(gunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& leftArmFrame = GetAnimData(Lara.LeftArm.AnimObjectID, Lara.LeftArm.AnimNumber).Frames[Lara.LeftArm.FrameNumber];
@@ -318,7 +192,7 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
 
 			// Right arm.
 			mask = MESH_BITS(LM_RINARM) | MESH_BITS(LM_ROUTARM) | MESH_BITS(LM_RHAND);
-            if (!useFullHitPose && ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
+            if (!poseOverride && ShouldAnimateUpperBody(Lara.Control.Weapon.GunType))
 				mask |= MESH_BITS(LM_TORSO) | MESH_BITS(LM_HEAD);
 
 			const auto& rightArmFrame = GetAnimData(Lara.RightArm.AnimObjectID, Lara.RightArm.AnimNumber).Frames[Lara.RightArm.FrameNumber];
@@ -391,7 +265,7 @@ void Renderer::UpdateLaraBodyPose(RendererItem& rItem, RendererObject& playerObj
 			mask = MESH_BITS(LM_LINARM) | MESH_BITS(LM_LOUTARM) | MESH_BITS(LM_LHAND);
 
 			// HACK: Mask head and torso when taking out flare.
-            if (!useFullHitPose && !Lara.Control.IsLow &&
+            if (!poseOverride && !Lara.Control.IsLow &&
 				Lara.LeftArm.AnimNumber > 1 &&
 				Lara.LeftArm.AnimNumber < 4)
 			{
@@ -428,35 +302,7 @@ void Renderer::UpdateLaraAnimations(bool force, bool updateSpasmBlend)
     _playerWorldMatrix = Matrix::CreateScale(nativeItem.Pose.Scale) * rotMatrix * Matrix::CreateTranslation(pos);
     rItem.World = _playerWorldMatrix;
 
-    const auto spasmAnim = GetLaraSpasmAnimation(nativeItem);
-    const auto* hitFrame = GetLaraSpasmFrame(nativeItem, &spasmAnim);
-    const float spasmStrength = hitFrame ? GetLaraSpasmStrength(Lara) : 0.0f;
-    const bool isSpasmActive = spasmStrength > 0.0f;
-    const bool isSwimming = IsLaraSwimming(Lara.Control.WaterStatus);
-    const float waterSpasmWeight = isSwimming && isSpasmActive ? spasmStrength : 0.0f;
-
-    if (isSpasmActive && !isSwimming && spasmStrength < 1.0f)
-    {
-        std::array<Matrix, NUM_LARA_MESHES> normalTransforms;
-        std::array<Quaternion, NUM_LARA_MESHES> normalOrientations;
-        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract, nullptr);
-        std::copy_n(rItem.AnimationTransforms, NUM_LARA_MESHES, normalTransforms.begin());
-        std::copy_n(rItem.BoneOrientations, NUM_LARA_MESHES, normalOrientations.begin());
-        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract, hitFrame);
-        BlendLaraSpasmPose(rItem, normalTransforms.data(), normalOrientations.data(), spasmStrength);
-    }
-    else
-    {
-        UpdateLaraBodyPose(rItem, playerObject, nativeItem, rootMotionCounteract,
-            isSpasmActive ? hitFrame : nullptr, waterSpasmWeight);
-    }
-
-    // Only the player tick records the hit pose and advances the visual transition.
-    if (updateSpasmBlend)
-        UpdateLaraSpasmBlend(rItem, isSpasmActive);
-
-    if (spasmAnim.Number != NO_VALUE && !isSpasmActive && (!force || updateSpasmBlend))
-        ApplyLaraSpasmBlend(rItem);
+    UpdateLaraPoseWithSpasm(rItem, playerObject, nativeItem, rootMotionCounteract, force, updateSpasmBlend);
 
 	// Copy matrices in player object.
 	for (int m = 0; m < NUM_LARA_MESHES; m++)
